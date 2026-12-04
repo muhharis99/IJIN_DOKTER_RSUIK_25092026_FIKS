@@ -94,6 +94,7 @@ if (!isset($_SESSION[$cacheKey]) || (time() - ($_SESSION[$cacheKey . '_ts'] ?? 0
 $totalAll = $_SESSION[$cacheKey];
 
 $sql = "SELECT SQL_CALC_FOUND_ROWS
+            b.id,
             b.no_reg,
             b.no_hp,
             b.nama_pasien,
@@ -153,7 +154,47 @@ while ($row = mysqli_fetch_assoc($dataResult)) {
         "<span style='font-size:.85rem;'>"                 . htmlspecialchars($row['nama_dokter']) . "</span>",
         "<span style='font-size:.82rem;white-space:nowrap;'>" . htmlspecialchars($row['tgl_kirim_pesan']) . "</span>",
         $badge,
+        "<button type='button' class='btn-history-detail' data-detail='" .
+            htmlspecialchars(json_encode([
+                "id" => (int)$row['id'],
+                "no_reg" => $row['no_reg'],
+                "no_hp" => $row['no_hp'],
+                "nama_pasien" => $row['nama_pasien'],
+                "pesan" => $row['pesan'],
+                "nama_poli" => $row['nama_poli'],
+                "nama_dokter" => $row['nama_dokter'],
+                "tgl_kirim_pesan" => $row['tgl_kirim_pesan'],
+                "status" => $row['status']
+            ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8') .
+        "'><i class='bi bi-eye'></i> Detail</button>",
     ];
+}
+
+$summary = [
+    "total" => 0,
+    "sent" => 0,
+    "failed" => 0,
+    "blocked" => 0,
+    "optout" => 0,
+    "duplicate" => 0,
+    "pending" => 0
+];
+
+$summarySql = "SELECT
+    COUNT(*) AS total,
+    COALESCE(SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END), 0) AS sent,
+    COALESCE(SUM(CASE WHEN status = 2 THEN 1 ELSE 0 END), 0) AS failed,
+    COALESCE(SUM(CASE WHEN status = 3 THEN 1 ELSE 0 END), 0) AS blocked,
+    COALESCE(SUM(CASE WHEN status = 4 THEN 1 ELSE 0 END), 0) AS optout,
+    COALESCE(SUM(CASE WHEN status = 5 THEN 1 ELSE 0 END), 0) AS duplicate,
+    COALESCE(SUM(CASE WHEN status IS NULL OR status = '' THEN 1 ELSE 0 END), 0) AS pending
+    FROM batal_praktek_detil_wa";
+$summaryResult = mysqli_query($koneksi, $summarySql);
+if ($summaryResult) {
+    $summaryRow = mysqli_fetch_assoc($summaryResult) ?: [];
+    foreach ($summary as $key => $value) {
+        $summary[$key] = (int)($summaryRow[$key] ?? 0);
+    }
 }
 
 mysqli_stmt_close($stmt);
@@ -164,6 +205,7 @@ $response = [
     "recordsTotal"    => $totalAll,
     "recordsFiltered" => $totalFilter,
     "data"            => $rows,
+    "summary"         => $summary,
 ];
 
 if (isset($_SERVER['HTTP_ACCEPT_ENCODING']) && strpos($_SERVER['HTTP_ACCEPT_ENCODING'], 'gzip') !== false) {

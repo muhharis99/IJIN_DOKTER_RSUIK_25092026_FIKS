@@ -3,11 +3,16 @@ const qrcode = require('qrcode-terminal');
 const QRCode = require('qrcode');
 const fs = require('fs');
 const path = require('path');
+const { destroyClientSafely } = require('./clientLifecycle');
 
 let clientReady = false;
 let initializing = false;
 let authTimeoutRecoveryInProgress = false;
 let policyStore = null;
+let client = null;
+let qrDataUrl = null;
+let sendInProgress = false;
+let lifecycleOperationInProgress = false;
 
 const connectionStatus = {
   phase: 'starting',
@@ -19,6 +24,10 @@ const connectionStatus = {
   authenticated: false,
   ready: false,
   webVersion: null,
+  connectedAt: null,
+  lastQrAt: null,
+  lastDisconnectReason: null,
+  lastError: null,
   updatedAt: new Date().toISOString(),
   events: []
 };
@@ -87,8 +96,21 @@ function updateConnectionStatus(patch, eventLabel, type = 'info') {
 }
 
 function getConnectionStatus() {
+  let account = { number: null, name: null, platform: null };
+  try {
+    const info = client && client.info ? client.info : null;
+    account = {
+      number: info && info.wid && info.wid.user ? String(info.wid.user) : null,
+      name: info && info.pushname ? String(info.pushname) : null,
+      platform: info && info.platform ? String(info.platform) : null
+    };
+  } catch (_) {}
   return {
     ...connectionStatus,
+    ready: Boolean(clientReady && connectionStatus.ready),
+    qrAvailable: Boolean(qrDataUrl && !clientReady),
+    account,
+    sendInProgress,
     events: connectionStatus.events.map(event => ({ ...event }))
   };
 }
@@ -99,7 +121,8 @@ function setPolicyStore(store) {
 
 const AUTH_PATH = path.join(__dirname, '.wwebjs_auth');
 
-const client = new Client({
+function createClient() {
+const newClient = new Client({
   // WhatsApp Web lambat memuat versi kadang melewati batas bawaan 30 detik.
   authTimeoutMs: 90000,
   authStrategy: new LocalAuth({
@@ -118,83 +141,7 @@ const client = new Client({
 
 });
 
-/**
- * Memulihkan koneksi jika inject WhatsApp gagal karena auth timeout.
- * Gunakan reload halaman dengan sesi LocalAuth yang sama agar tidak perlu scan QR
- * selama sesi tersimpan masih valid.
- */
-async function recoverAfterAuthTimeout(reason) {
-  if (authTimeoutRecoveryInProgress) return;
-
-  authTimeoutRecoveryInProgress = true;
-  clientReady = false;
-  updateConnectionStatus({
-    phase: 'syncing',
-    label: 'Halaman WhatsApp terlambat merespons; mencoba menyambungkan ulang otomatis...',
-    ready: false
-  }, 'Auth timeout terdeteksi; pemulihan otomatis dimulai.', 'warning');
-
-  try {
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      try {
-        await delay(attempt * 3000);
-
-        const page = client.pupPage;
-        if (!page || page.isClosed()) {
-          throw new Error('Halaman browser WhatsApp tidak tersedia.');
-        }
-
-        console.warn('🔄 Pemulihan auth timeout, percobaan ' + attempt + '/3. Alasan:', String(reason || 'auth timeout'));
-
-        await page.reload({
-          waitUntil: 'domcontentloaded',
-          timeout: 60000
-        });
-
-        const deadline = Date.now() + 60000;
-        while (Date.now() < deadline) {
-          if (clientReady && connectionStatus.ready) {
-            console.log('✅ WhatsApp kembali READY setelah pemulihan otomatis.');
-            return;
-          }
-
-          if (!client.pupPage || client.pupPage.isClosed()) break;
-          await delay(1000);
-        }
-
-        throw new Error('Event READY tidak diterima dalam 60 detik setelah reload.');
-      } catch (retryError) {
-        console.error(
-          '⚠️ Pemulihan auth timeout percobaan ' + attempt + '/3 gagal:',
-          retryError && retryError.message ? retryError.message : String(retryError)
-        );
-
-        if (attempt < 3) {
-          updateConnectionStatus({
-            phase: 'syncing',
-            label: 'Menyambungkan ulang WhatsApp otomatis (' + (attempt + 1) + '/3)...',
-            ready: false
-          }, 'Percobaan pemulihan ' + attempt + ' gagal; mencoba lagi.', 'warning');
-        }
-      }
-    }
-
-    updateConnectionStatus({
-      phase: 'error',
-      label: 'WhatsApp belum berhasil tersambung kembali. Gateway tetap aktif; periksa koneksi internet dan sesi WhatsApp.',
-      ready: false
-    }, 'Pemulihan otomatis gagal setelah 3 percobaan.', 'error');
-  } finally {
-    authTimeoutRecoveryInProgress = false;
-  }
-}
-
-/**
- * whatsapp-web.js menjalankan handler framenavigated secara async tanpa catch.
- * Bungkus alur itu agar penolakan inject tidak menjadi unhandled rejection yang
- * mematikan seluruh proses Node.js.
- */
-client._registerFramenavigatedHandler = function () {
+newClient._registerFramenavigatedHandler = function () {
   if (this._framenavigatedRegistered) return;
   this._framenavigatedRegistered = true;
 
@@ -242,7 +189,12 @@ client._registerFramenavigatedHandler = function () {
   });
 };
 
-client.on('qr', async (qr) => {
+  return newClient;
+}
+
+function bindClientEvents(targetClient) {
+targetClient.on('qr', async (qr) => {
+  if (targetClient !== client) return;
   updateConnectionStatus({
     phase: 'qr_required',
     label: 'QR tersedia. Silakan pindai menggunakan WhatsApp di HP.',
@@ -261,24 +213,27 @@ client.on('qr', async (qr) => {
 
   try {
     const qrPath = path.join(__dirname, 'qr_code.png');
+    qrDataUrl = await QRCode.toDataURL(qr);
 
     await QRCode.toFile(qrPath, qr);
-
     console.log(`🖼️ QR disimpan: ${qrPath}`);
     updateConnectionStatus({
-      qrAvailable: true
+      qrAvailable: true,
+      lastQrAt: new Date().toISOString()
     }, 'QR berhasil dibuat dan disimpan.', 'success');
   } catch (err) {
     console.error('❌ Gagal menyimpan QR:', err.message);
     updateConnectionStatus({
       phase: 'error',
       label: 'QR gagal disimpan. Periksa akses file qr_code.png.',
-      qrAvailable: false
+      qrAvailable: false,
+      lastError: err.message
     }, 'Gagal menyimpan QR: ' + err.message, 'error');
   }
 });
 
-client.on('authenticated', () => {
+targetClient.on('authenticated', () => {
+  if (targetClient !== client) return;
   updateConnectionStatus({
     phase: 'authenticated',
     label: 'Autentikasi berhasil; menunggu sinkronisasi sesi...',
@@ -289,7 +244,8 @@ client.on('authenticated', () => {
   console.log('🔐 WhatsApp authenticated; menunggu sinkronisasi sesi dan event READY...');
 });
 
-client.on('loading_screen', (percent, message) => {
+targetClient.on('loading_screen', (percent, message) => {
+  if (targetClient !== client) return;
   const progress = Number(percent);
   updateConnectionStatus({
     phase: connectionStatus.authenticated ? 'syncing' : 'loading',
@@ -303,8 +259,11 @@ client.on('loading_screen', (percent, message) => {
   console.log(`⏳ WhatsApp loading: ${percent}%${message ? ' - ' + message : ''}`);
 });
 
-client.on('ready', async () => {
+targetClient.on('ready', async () => {
+  if (targetClient !== client) return;
   clientReady = true;
+  initializing = false;
+  qrDataUrl = null;
   updateConnectionStatus({
     phase: 'ready',
     label: 'WhatsApp siap digunakan untuk mengirim pesan.',
@@ -312,6 +271,9 @@ client.on('ready', async () => {
     ready: true,
     state: 'CONNECTED',
     qrAvailable: false,
+    connectedAt: new Date().toISOString(),
+    lastDisconnectReason: null,
+    lastError: null,
     loadingPercent: 100
   }, 'WHATSAPP READY', 'success');
 
@@ -320,7 +282,7 @@ client.on('ready', async () => {
   console.log('========================================');
 
   try {
-    const version = await client.getWWebVersion();
+    const version = await targetClient.getWWebVersion();
     updateConnectionStatus({
       webVersion: String(version || '')
     }, 'WhatsApp Web Version: ' + String(version || 'tidak diketahui'), 'success');
@@ -331,7 +293,7 @@ client.on('ready', async () => {
   }
 
   try {
-    const state = await client.getState();
+    const state = await targetClient.getState();
     updateConnectionStatus({
       state: String(state || 'UNKNOWN')
     }, 'State: ' + String(state || 'UNKNOWN'), state === 'CONNECTED' ? 'success' : 'warning');
@@ -344,32 +306,39 @@ client.on('ready', async () => {
   console.log('========================================\n');
 });
 
-client.on('auth_failure', (msg) => {
+targetClient.on('auth_failure', (msg) => {
+  if (targetClient !== client) return;
   console.error('❌ WhatsApp auth failure:', msg);
   clientReady = false;
+  initializing = false;
   updateConnectionStatus({
     phase: 'error',
     label: 'Autentikasi WhatsApp gagal. Periksa terminal dan coba sambungkan kembali.',
     authenticated: false,
-    ready: false
+    ready: false,
+    lastError: String(msg || 'Autentikasi gagal.')
   }, 'WhatsApp auth failure: ' + String(msg || 'alasan tidak diketahui'), 'error');
 });
 
-client.on('disconnected', async (reason) => {
+targetClient.on('disconnected', async (reason) => {
+  if (targetClient !== client) return;
   console.warn('🔴 WhatsApp disconnected:', reason);
 
   clientReady = false;
+  initializing = false;
   updateConnectionStatus({
     phase: 'disconnected',
     label: 'WhatsApp terputus. Silakan tunggu koneksi pulih atau pindai QR jika diminta.',
     authenticated: false,
     ready: false,
     state: 'DISCONNECTED',
-    qrAvailable: false
+    qrAvailable: false,
+    lastDisconnectReason: String(reason || 'Alasan tidak diketahui.')
   }, 'WhatsApp disconnected: ' + String(reason || 'alasan tidak diketahui'), 'error');
 });
 
-client.on('change_state', (state) => {
+targetClient.on('change_state', (state) => {
+  if (targetClient !== client) return;
   console.log('🔄 WhatsApp state berubah:', state);
   const disconnected = ['DISCONNECTED', 'UNPAIRED', 'UNPAIRED_IDLE'].includes(state);
 
@@ -397,26 +366,34 @@ client.on('change_state', (state) => {
   }
 });
 
-client.on('message', async (message) => {
+targetClient.on('message', async (message) => {
+  if (targetClient !== client) return;
   if (!policyStore) return;
   try {
-    await policyStore.recordInbound(message, client);
+    await policyStore.recordInbound(message, targetClient);
   } catch (err) {
     console.error('❌ Gagal memproses pesan masuk untuk policy guard:', err.message);
   }
 });
 
-client.on('error', (err) => {
+targetClient.on('error', (err) => {
+  if (targetClient !== client) return;
   console.error('❌ WhatsApp client error:', err.message);
   if (!connectionStatus.ready) {
     updateConnectionStatus({
       phase: 'error',
-      label: 'Terjadi kendala saat menghubungkan WhatsApp. Detail tersedia di terminal.'
+      label: 'Terjadi kendala saat menghubungkan WhatsApp. Detail tersedia di terminal.',
+      lastError: String(err?.message || err)
     }, 'WhatsApp client error: ' + String(err?.message || err), 'error');
   } else {
     updateConnectionStatus({}, 'WhatsApp client error: ' + String(err?.message || err), 'warning');
   }
 });
+
+}
+
+client = createClient();
+bindClientEvents(client);
 
 const delay = (ms) => {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -468,6 +445,13 @@ async function ensureConnected() {
 }
 
 async function sendMessage(numbers, message, eventKey = null) {
+  if (sendInProgress) {
+    const error = new Error('Pengiriman WhatsApp lain masih berlangsung.');
+    error.code = 'SEND_IN_PROGRESS';
+    throw error;
+  }
+  sendInProgress = true;
+  try {
 
   if (!clientReady) {
     const connected = await ensureConnected();
@@ -668,6 +652,9 @@ async function sendMessage(numbers, message, eventKey = null) {
   }
 
   return results;
+  } finally {
+    sendInProgress = false;
+  }
 }
 
 async function initializeClient() {
@@ -705,12 +692,116 @@ async function initializeClient() {
   }
 }
 
+async function replaceWhatsAppClient(options) {
+  const settings = options || {};
+  if (sendInProgress) {
+    const error = new Error('Pengiriman sedang berlangsung. Tunggu sampai seluruh nomor selesai diproses.');
+    error.code = 'SEND_IN_PROGRESS';
+    throw error;
+  }
+  if (lifecycleOperationInProgress) {
+    const error = new Error('Operasi koneksi WhatsApp lain sedang berlangsung.');
+    error.code = 'LIFECYCLE_IN_PROGRESS';
+    throw error;
+  }
+
+  lifecycleOperationInProgress = true;
+  const oldClient = client;
+  client = null;
+  clientReady = false;
+  initializing = false;
+  authTimeoutRecoveryInProgress = false;
+  qrDataUrl = null;
+
+  updateConnectionStatus({
+    phase: settings.logout ? 'logging_out' : 'starting',
+    label: settings.logout
+      ? 'Menghapus sesi WhatsApp lama dan menyiapkan pairing nomor baru...'
+      : 'Gateway sedang menginisialisasi ulang koneksi WhatsApp...',
+    ready: false,
+    authenticated: false,
+    qrAvailable: false,
+    state: settings.logout ? 'LOGGING_OUT' : 'STARTING'
+  }, settings.logout ? 'Permintaan logout akun diterima.' : 'Permintaan restart koneksi diterima.', 'warning');
+
+  try {
+    if (oldClient) {
+      if (settings.logout) {
+        try {
+          await oldClient.logout();
+        } catch (logoutError) {
+          console.warn('⚠️ Logout WhatsApp:', logoutError.message);
+        }
+      }
+
+      await destroyClientSafely(oldClient, {
+        label: settings.logout ? 'logout and switch number' : 'restart WhatsApp connection',
+        destroyTimeoutMs: 8000,
+        terminateTimeoutMs: 4000,
+        killTimeoutMs: 4000
+      });
+    }
+
+    if (settings.logout && fs.existsSync(AUTH_PATH)) {
+      fs.rmSync(AUTH_PATH, { recursive: true, force: true });
+    }
+
+    await delay(1200);
+
+    const nextClient = createClient();
+    client = nextClient;
+    bindClientEvents(nextClient);
+    await initializeClient();
+
+    return true;
+  } catch (error) {
+    clientReady = false;
+    initializing = false;
+    updateConnectionStatus({
+      phase: 'error',
+      label: settings.logout
+        ? 'Gagal menyiapkan sesi WhatsApp baru.'
+        : 'Gagal menginisialisasi ulang WhatsApp.',
+      ready: false,
+      authenticated: false,
+      qrAvailable: false,
+      lastError: error.message || String(error)
+    }, 'Operasi koneksi gagal: ' + String(error.message || error), 'error');
+    throw error;
+  } finally {
+    lifecycleOperationInProgress = false;
+  }
+}
+
+async function restartConnection() {
+  return replaceWhatsAppClient({ logout: false });
+}
+
+async function requestNewQr() {
+  if (clientReady && connectionStatus.ready) {
+    throw new Error('WhatsApp sudah READY. Gunakan Logout & Ganti Nomor untuk memulai pairing nomor baru.');
+  }
+  return replaceWhatsAppClient({ logout: false });
+}
+
+async function logoutAndSwitchAccount() {
+  return replaceWhatsAppClient({ logout: true });
+}
+
+function getQrDataUrl() {
+  return qrDataUrl;
+}
+
 initializeClient();
 
 
 module.exports = {
   sendMessage,
-  client,
+  get client() { return client; },
   setPolicyStore,
-  getConnectionStatus
+  getConnectionStatus,
+  getQrDataUrl,
+  requestNewQr,
+  restartConnection,
+  logoutAndSwitchAccount
 };
