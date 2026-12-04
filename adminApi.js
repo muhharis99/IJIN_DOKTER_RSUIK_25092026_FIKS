@@ -47,18 +47,6 @@ module.exports = function registerAdminApi(app, options) {
   if (app.locals && app.locals.ijinDoctorAdminApiMounted) return;
   if (app.locals) app.locals.ijinDoctorAdminApiMounted = true;
 
-  app.get('/admin/api/session', requireAdmin, function (req, res) {
-    noCache(res);
-    return res.json({
-      success: true,
-      admin: {
-        username: req.admin.username,
-        role: req.admin.role,
-        permissions: req.admin.permissions
-      }
-    });
-  });
-
   app.get('/admin/api/status', requireAdmin, function (req, res) {
     noCache(res);
     return res.json({ success: true, ...gateway.getConnectionStatus() });
