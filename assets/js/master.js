@@ -734,8 +734,16 @@ $(document).ready(function () {
             number: $('#testSendNumber').val(),
             message: $('#testSendMessage').val()
         }).done(function (result) {
-            Swal.fire('Uji coba selesai', result.message || 'Pesan uji coba berhasil diproses.', 'success');
-            $('#testSendForm')[0].reset();
+            if (result && result.success) {
+                Swal.fire('Uji coba berhasil', result.message || 'Pesan uji coba berhasil dikirim.', 'success');
+                $('#testSendForm')[0].reset();
+            } else {
+                var results = Array.isArray(result && result.data) ? result.data : [];
+                var report = results.map(function (row) {
+                    return String(row.number || 'Nomor') + ': ' + (Number(row.status) === 1 ? 'Terkirim' : 'Gagal / ditahan');
+                }).join('\n');
+                Swal.fire('Uji coba tidak sepenuhnya berhasil', (result && result.message ? result.message : 'Periksa status pengiriman.') + (report ? '\n' + report : ''), 'warning');
+            }
         }).fail(function (xhr) {
             Swal.fire('Uji coba gagal', xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Pengiriman uji coba gagal.', 'error');
         });
