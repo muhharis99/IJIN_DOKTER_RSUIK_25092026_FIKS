@@ -392,3 +392,24 @@ footer.dashboard-footer a { color: #fff; font-weight: 700; text-decoration: unde
   .tabs { flex-wrap: nowrap; }
   .login-area { padding: 35px 4px 22px; }
 }
+
+
+/* Fill the viewport like the LAB Gateway dashboard and keep the footer at the bottom. */
+#dashboardArea {
+  display: flex;
+  min-height: calc(100vh - 92px);
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+.app-shell.dashboard-mode #dashboardArea { display: flex; }
+.app-shell.dashboard-mode .content-wrap { display: block; flex: 1 0 auto; }
+.dashboard-footer { margin-top: auto; }
+.notice-stack { display: grid; gap: 6px; margin-bottom: 12px; }
+.notice-stack .info-banner { margin: 0; }
+#sendEndpoint { overflow-wrap: anywhere; }
+#testSendForm .field-row { grid-template-columns: minmax(155px, 34%) minmax(0, 66%); margin-bottom: 8px; }
+#testSendForm input, #testSendForm textarea { min-height: 26px; padding: 4px 6px; border: 1px solid #c8c8c8; border-radius: 0; font-size: 11px; }
+@media (max-width: 680px) {
+  #dashboardArea { min-height: calc(100vh - 80px); }
+  #testSendForm .field-row { grid-template-columns: 1fr; }
+}
