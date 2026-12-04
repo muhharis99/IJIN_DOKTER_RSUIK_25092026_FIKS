@@ -43,7 +43,7 @@ app.use(
 );
 
 const db = mysql.createPool({
-  host: process.env.WA_DB_HOST || '127.0.0.1',
+  host: process.env.WA_DB_HOST || '192.168.0.33',
   port: Number(process.env.WA_DB_PORT || 3306),
   user: process.env.WA_DB_USER || '',
   password: process.env.WA_DB_PASSWORD || '',
@@ -178,11 +178,21 @@ app.post('/send', requireAdminAuth, async (req, res) => {
   const message = String(req.body?.message || '').trim();
   const eventKey = String(req.body?.event_key || '').trim().slice(0, 128);
   const recordIds = Array.isArray(req.body?.record_ids) ? req.body.record_ids : [];
+  const validRecordIds = [...new Set(recordIds.map(value => Number(value))
+    .filter(value => Number.isSafeInteger(value) && value > 0))].slice(0, 5000);
 
   if (!numbers || !message) {
     return res.status(400).json({
       success: false,
       message: 'numbers dan message wajib diisi'
+    });
+  }
+
+  if (!validRecordIds.length) {
+    return res.status(400).json({
+      success: false,
+      code: 'RECORD_IDS_REQUIRED',
+      message: 'ID transaksi diperlukan agar hanya baris yang dipilih diperbarui.'
     });
   }
 
@@ -223,7 +233,7 @@ app.post('/send', requireAdminAuth, async (req, res) => {
     );
 
     await Promise.all(
-      results.map(r => updateStatusForRecipient(recordIds, r.number, r.status))
+      results.map(r => updateStatusForRecipient(validRecordIds, r.number, r.status))
     );
 
     const summary = {

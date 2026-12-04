@@ -41,24 +41,31 @@ function rsuik_abort($status, $message, $json = false) {
     exit;
 }
 
+function rsuik_admin_accounts() {
+    $accounts = [];
+    $labUser = (string)rsuik_env('GATEWAY_LAB_USERNAME', '');
+    $labPass = (string)rsuik_env('GATEWAY_LAB_PASSWORD', '');
+    if ($labUser !== '' && $labPass !== '') $accounts[] = ['username' => $labUser, 'password' => $labPass, 'role' => 'LAB'];
+    $edpUser = (string)rsuik_env('GATEWAY_EDP_USERNAME', rsuik_env('GATEWAY_ADMIN_USERNAME', ''));
+    $edpPass = (string)rsuik_env('GATEWAY_EDP_PASSWORD', rsuik_env('GATEWAY_ADMIN_PASSWORD', ''));
+    if ($edpUser !== '' && $edpPass !== '') $accounts[] = ['username' => $edpUser, 'password' => $edpPass, 'role' => 'EDP'];
+    return $accounts;
+}
+
 function rsuik_require_admin($json = false) {
     if (strtolower((string)rsuik_env('GATEWAY_ADMIN_ENABLED', 'true')) === 'false') {
         rsuik_abort(404, 'Dashboard admin dinonaktifkan.', $json);
     }
-    $expectedUser = (string)rsuik_env('GATEWAY_ADMIN_USERNAME', '');
-    $expectedPass = (string)rsuik_env('GATEWAY_ADMIN_PASSWORD', '');
-    if ($expectedUser === '' || $expectedPass === '') {
-        rsuik_abort(503, 'Kredensial admin belum dikonfigurasi pada .env.', $json);
-    }
+    $accounts = rsuik_admin_accounts();
+    if (!$accounts) rsuik_abort(503, 'Akun LAB/EDP belum dikonfigurasi pada .env.', $json);
     $https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
         || (strtolower((string)rsuik_env('TRUST_PROXY', 'false')) === 'true'
             && strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
     $allowHttp = strtolower((string)rsuik_env('GATEWAY_ALLOW_INSECURE_HTTP', 'false')) === 'true';
     $remote = strtolower((string)($_SERVER['REMOTE_ADDR'] ?? ''));
     $loopback = in_array($remote, ['127.0.0.1', '::1'], true);
-    if (!$https && !$allowHttp && !$loopback) {
-        rsuik_abort(426, 'HTTPS wajib digunakan untuk mengakses dashboard.', $json);
-    }
+    if (!$https && !$allowHttp && !$loopback) rsuik_abort(426, 'HTTPS wajib digunakan untuk mengakses dashboard.', $json);
+
     $authUser = $_SERVER['PHP_AUTH_USER'] ?? '';
     $authPass = $_SERVER['PHP_AUTH_PW'] ?? '';
     if (($authUser === '' || $authPass === '') && function_exists('getallheaders')) {
@@ -66,16 +73,24 @@ function rsuik_require_admin($json = false) {
         $authorization = $headers['Authorization'] ?? $headers['authorization'] ?? '';
         if (stripos($authorization, 'Basic ') === 0) {
             $decoded = base64_decode(substr($authorization, 6), true);
-            if ($decoded !== false && strpos($decoded, ':') !== false) {
-                list($authUser, $authPass) = explode(':', $decoded, 2);
-            }
+            if ($decoded !== false && strpos($decoded, ':') !== false) list($authUser, $authPass) = explode(':', $decoded, 2);
         }
     }
-    if (!hash_equals($expectedUser, (string)$authUser) || !hash_equals($expectedPass, (string)$authPass)) {
+    $role = null;
+    foreach ($accounts as $account) {
+        if (hash_equals($account['username'], (string)$authUser)
+            && hash_equals($account['password'], (string)$authPass)) {
+            $role = $account['role'];
+            break;
+        }
+    }
+    if ($role === null) {
         header('WWW-Authenticate: Basic realm="RSUIK WhatsApp Gateway", charset="UTF-8"');
         rsuik_abort(401, 'Autentikasi diperlukan.', $json);
     }
+    $GLOBALS['RSUIK_ADMIN_ROLE'] = $role;
 }
+
 
 function rsuik_db_connect($databaseOverride = null) {
     $host = (string)rsuik_env('WA_DB_HOST', '192.168.0.33');
