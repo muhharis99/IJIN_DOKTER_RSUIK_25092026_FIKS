@@ -1,0 +1,52 @@
+name: WhatsApp Gateway Quality Checks
+
+on:
+  push:
+    branches:
+      - main
+      - security/**
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    name: Node.js syntax and guard tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: npm run check
+      - name: Run guardrail tests
+        run: npm test
+      - name: Verify deployment secrets are absent
+        shell: bash
+        run: |
+          test ! -f .env
+          test ! -d tokens
+          test ! -d .wwebjs_auth
+          test ! -d node_modules
+          test ! -d db
+          test ! -d note
+          test ! -d trash
+  php:
+    name: PHP syntax checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+      - name: Lint PHP entrypoints
+        run: npm run check:php

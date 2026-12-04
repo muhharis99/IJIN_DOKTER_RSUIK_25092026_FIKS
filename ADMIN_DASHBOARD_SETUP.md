@@ -26,7 +26,7 @@ The original doctor-notification form, patient-control module, history table, fi
 4. Configure WA_CLOUD_PHONE_NUMBER_ID, WA_CLOUD_ACCESS_TOKEN, WA_CLOUD_TEMPLATE_NAME, WA_CLOUD_TEMPLATE_LANGUAGE, WA_META_APP_SECRET and a random WA_WEBHOOK_VERIFY_TOKEN.
 5. Expose https://YOUR-PUBLIC-HOST/webhook/whatsapp over HTTPS and route it to Node port 9002. Subscribe to the WhatsApp messages webhook field.
 6. The app verifies the Meta webhook challenge and X-Hub-Signature-256. Do not disable this validation.
-7. Present the opt-in notice to recipients and require them to send DAFTAR before they can receive service updates. Honor STOP immediately.
+7. Publish a real HTTPS privacy policy and provide a real customer support contact. Present the opt-in notice and require DAFTAR followed by SETUJU before service updates are eligible. Honor STOP immediately.
 
 ## Install and start
 

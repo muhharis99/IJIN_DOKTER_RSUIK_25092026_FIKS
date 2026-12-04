@@ -1,14 +1,14 @@
 Options -Indexes
 
 <IfModule mod_authz_core.c>
-  <FilesMatch "^(?:\\.env(?:\\..*)?|\\.gitignore|package(?:-lock)?\\.json|(?:index_lama(?:28032026)?|server11042024|04022025sendMessage|10022025sendMessage|migrate-db-env)\\.(?:php|js))$">
+  <FilesMatch "^(?:\.env(?:\..*)?|\.gitignore|package(?:-lock)?\.json|(?:server|sendMessage|policy|adminSecurity|adminAccess|adminApi|whatsappCloudApi|loadEnv)\.js|.*\.(?:md|sql|log)|mintty\..*\.png|index_file\.php)$">
     Require all denied
   </FilesMatch>
 </IfModule>
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteRule ^(?:tokens|node_modules|\\.wwebjs_auth)(?:/|$) - [F,NC,L]
-  RewriteRule ^qr_code\\.png$ - [F,L]
-  RewriteRule "(^|/)\\.(?!well-known/)" - [F,L]
+  RewriteRule ^(?:db|note|trash|tokens|node_modules|\.wwebjs_auth)(?:/|$) - [F,NC,L]
+  RewriteRule ^qr_code\.png$ - [F,L]
+  RewriteRule "(^|/)\.(?!well-known/)" - [F,L]
 </IfModule>
