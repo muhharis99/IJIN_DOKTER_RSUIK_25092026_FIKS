@@ -76,10 +76,9 @@ $(document).ready(function () {
         if ($oldModal.length) $oldModal.detach().appendTo($body);
         $oldShell.remove();
 
-        var $shell = $('<div class="app-shell login-mode"></div>');
-        var $login = $('<section id="loginArea" class="login-area"><div class="login-card"><div class="login-card-body"><h2 class="login-title">Login WhatsApp Gateway</h2><div class="login-divider"></div><form id="loginForm"><label class="login-field-label" for="username">USERNAME :</label><input class="form-control" id="username" name="username" autocomplete="username" required><label class="login-field-label password-label" for="password">PASSWORD :</label><input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required><button type="submit" id="loginButton" class="btn-rme-login">Login</button><div id="loginError" class="login-error" role="alert"></div></form></div></div></section>');
+        var $shell = $('<div class="app-shell dashboard-mode"></div>');
         var $sidebar = $('<aside class="sidebar"><section class="sidebar-block"><div class="section-bar">UNIT / GATEWAY</div><div class="section-body"><label class="field-label">Gateway aktif:</label><div class="readonly-field mb-2"><i class="bi bi-hospital"></i> Notifikasi Praktik Dokter RSUIK</div><div class="side-row"><span>Alamat server</span><strong id="serverAddress">-</strong></div><div class="side-row"><span>Port gateway</span><strong>3000</strong></div><button type="button" id="refreshSide" class="btn-coral mt-2"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button></div></section><section class="sidebar-block"><div class="section-bar">LIST STATUS GATEWAY</div><div class="section-body p-0"><table class="status-table"><tbody><tr><td><span class="status-square ready"></span> READY — Siap mengirim</td></tr><tr><td><span class="status-square qr"></span> QR — Menunggu pairing</td></tr><tr><td><span class="status-square warn"></span> STARTING — Inisialisasi</td></tr><tr><td><span class="status-square bad"></span> ERROR / DISCONNECTED</td></tr></tbody></table><div class="px-2 py-1"><div class="side-row"><span>Status aktual</span><strong id="sideState">Memeriksa...</strong></div><div class="side-row"><span>Health check</span><strong id="sideHealth">-</strong></div></div></div></section><section class="sidebar-block"><div class="section-bar">AKUN WHATSAPP</div><div class="section-body"><div class="side-row"><span>Nomor</span><strong id="sideNumber">Belum terhubung</strong></div><div class="side-row"><span>Nama akun</span><strong id="sideName">-</strong></div><div class="side-row"><span>Platform</span><strong id="sidePlatform">-</strong></div></div></section></aside>');
-        var $header = $('<header class="topbar"><h1 class="page-title" id="pageTitle">WhatsApp Gateway Izin Dokter</h1><button type="button" id="btnScanWA" class="btn-scan-top"><i class="bi bi-qr-code-scan"></i> Scan Ulang WhatsApp</button><div class="welcome" id="headerWelcome">Welcome: <strong id="welcomeUser">Administrator</strong><button type="button" id="adminLogout" class="btn-admin-logout">Logout</button></div></header>');
+        var $header = $('<header class="topbar"><h1 class="page-title" id="pageTitle">WhatsApp Gateway Izin Dokter</h1><button type="button" id="btnScanWA" class="btn-scan-top"><i class="bi bi-qr-code-scan"></i> Scan Ulang WhatsApp</button><div class="welcome" id="headerWelcome">Akses Langsung</div></header>');
 
         var $tabs = $('<div class="tabs" id="gatewayTabs" role="tablist" aria-label="Menu gateway"><button type="button" class="tab-button active" data-panel="panelData" role="tab" aria-selected="true">Data Gateway</button><button type="button" class="tab-button" data-panel="panelPairing" role="tab" aria-selected="false">Pengaturan Pairing WhatsApp</button><button type="button" class="tab-button" data-panel="panelDiagnostic" data-permission="diagnostics" role="tab" aria-selected="false">Diagnostik Gateway</button><button type="button" class="tab-button" data-panel="panelIntegration" data-permission="integration" role="tab" aria-selected="false">Integrasi Dokter</button><button type="button" class="tab-button" data-panel="panelHistory" role="tab" aria-selected="false">Riwayat Pengiriman</button></div>');
         var $panelData = $('<section id="panelData" class="tab-panel active" role="tabpanel"><section class="panel-section"><div class="section-bar">DATA GATEWAY</div><div class="panel-content"><div class="data-fields"><div><div class="field-row"><label>Status WhatsApp:</label><div class="readonly-field accent"><span id="stateDot" class="status-square"></span><strong id="stateValue">STARTING</strong></div></div><div class="field-row"><label>Nomor Akun:</label><div class="readonly-field" id="accountNumber">-</div></div><div class="field-row"><label>Nama Akun:</label><div class="readonly-field" id="accountName">Belum terhubung</div></div><div class="field-row"><label>Port Gateway:</label><div class="readonly-field accent">3000</div></div></div><div><div class="field-row"><label>Health Check:</label><div class="readonly-field accent" id="healthValue">Memeriksa...</div></div><div class="field-row"><label>QR Pairing:</label><div class="readonly-field" id="qrStatus">Menunggu</div></div><div class="field-row"><label>Platform:</label><div class="readonly-field" id="platformValue">-</div></div><div class="field-row"><label>Terhubung sejak:</label><div class="readonly-field" id="connectedAt">-</div></div></div></div><div class="help-text text-end" id="stateHint">Memeriksa koneksi WhatsApp...</div></div></section></section>');
@@ -115,10 +114,10 @@ $(document).ready(function () {
         );
         var $main = $('<main class="main-panel"></main>').append($tabs, $panelData, $panelPairing, $panelDiagnostic, $panelIntegration, $panelHistory);
         var $workspace = $('<div class="workspace"></div>').append($sidebar, $main);
-        var $header = $('<header class="topbar"><h1 class="page-title" id="pageTitle">WhatsApp Gateway Izin Dokter</h1><div class="welcome" id="headerWelcome">Welcome: <strong id="welcomeUser">Administrator</strong><button type="button" id="adminLogout" class="btn-admin-logout">Logout</button></div></header>');
+        var $header = $('<header class="topbar"><h1 class="page-title" id="pageTitle">WhatsApp Gateway Izin Dokter</h1><button type="button" id="btnScanWA" class="btn-scan-top"><i class="bi bi-qr-code-scan"></i> Scan Ulang WhatsApp</button><div class="welcome" id="headerWelcome">Akses Langsung</div></header>');
         var $footer = $('<footer class="dashboard-footer"><span>Copyright © ' + new Date().getFullYear() + ' · Tim IT RSU Islam Klaten</span><span>WhatsApp Gateway Izin Dokter · Node.js · Port 3000</span></footer>');
-        var $dashboard = $('<section id="dashboardArea" class="hidden"></section>').append($header, $('<div class="content-wrap"></div>').append($workspace), $footer);
-        $shell.append($login, $dashboard);
+        var $dashboard = $('<section id="dashboardArea"></section>').append($header, $('<div class="content-wrap"></div>').append($workspace), $footer);
+        $shell.append($dashboard);
         $body.prepend($shell);
 
         var host = window.location.hostname || '192.168.0.93';
@@ -467,8 +466,6 @@ $(document).ready(function () {
     });
 
     var adminApiBase = 'http://192.168.0.93:3000';
-    var adminTokenKey = 'ijin_doctor_gateway_token';
-    var adminToken = sessionStorage.getItem(adminTokenKey) || '';
     var currentAdmin = null;
     var dashboardStatusTimer = null;
     var dashboardRequestBusy = false;
@@ -482,27 +479,11 @@ $(document).ready(function () {
             timeout: 15000,
             headers: {}
         };
-        if (adminToken) options.headers.Authorization = 'Bearer ' + adminToken;
         if (data !== undefined) {
             options.contentType = 'application/json';
             options.data = JSON.stringify(data);
         }
         return $.ajax(options);
-    }
-
-    function setLoginMode() {
-        currentAdmin = null;
-        adminToken = '';
-        sessionStorage.removeItem(adminTokenKey);
-        if (dashboardStatusTimer) {
-            window.clearInterval(dashboardStatusTimer);
-            dashboardStatusTimer = null;
-        }
-        $('.app-shell').removeClass('dashboard-mode').addClass('login-mode');
-        $('#loginArea').removeClass('hidden');
-        $('#dashboardArea').addClass('hidden');
-        $('#loginError').text('');
-        $('#password').val('');
     }
 
     /* LAB-style tab navigation: enforce role permissions and keep panel visibility synchronized. */
@@ -657,13 +638,12 @@ $(document).ready(function () {
     }
 
     function refreshGatewayDashboard() {
-        if (!adminToken || dashboardRequestBusy) return;
+        if (dashboardRequestBusy) return;
         dashboardRequestBusy = true;
         adminRequest('GET', '/admin/api/status').done(function (result) {
             if (result && result.success) renderGatewayStatus(result);
         }).fail(function (xhr) {
-            if (xhr.status === 401) setLoginMode();
-            else $('#stateHint').text('Status gateway tidak dapat dibaca dari server.');
+            $('#stateHint').text(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Status gateway tidak dapat dibaca dari server.');
         }).always(function () {
             dashboardRequestBusy = false;
         });
@@ -671,7 +651,6 @@ $(document).ready(function () {
     }
 
     function loadGatewayQr() {
-        if (!adminToken) return;
         adminRequest('GET', '/admin/api/qr').done(function (result) {
             if (!result || !result.qr) return;
             $('#gatewayQrPanelImage').attr('src', result.qr).show();
@@ -683,37 +662,6 @@ $(document).ready(function () {
             $('#qrPlaceholder').show().text(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'QR belum tersedia. Klik Buat QR Baru.');
         });
     }
-
-    $('#loginForm').on('submit', function (event) {
-        event.preventDefault();
-        var $button = $('#loginButton').prop('disabled', true).text('Memeriksa...');
-        $('#loginError').text('');
-        $.ajax({
-            url: adminApiBase + '/admin/login',
-            method: 'POST',
-            dataType: 'json',
-            contentType: 'application/json',
-            data: JSON.stringify({ username: $('#username').val(), password: $('#password').val() }),
-            timeout: 15000
-        }).done(function (result) {
-            if (!result || !result.success || !result.token) {
-                $('#loginError').text(result && result.message ? result.message : 'Login gagal.');
-                return;
-            }
-            adminToken = result.token;
-            sessionStorage.setItem(adminTokenKey, adminToken);
-            openDashboard(result.admin);
-        }).fail(function (xhr) {
-            var message = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Tidak dapat login ke gateway.';
-            $('#loginError').text(message);
-        }).always(function () {
-            $button.prop('disabled', false).text('Login');
-        });
-    });
-
-    $('#adminLogout').on('click', function () {
-        adminRequest('POST', '/admin/logout').always(setLoginMode);
-    });
 
     $('#gatewayTabs').on('click', '.tab-button', function () {
         activateDashboardTab($(this).attr('data-panel'));
@@ -1032,14 +980,20 @@ $(document).ready(function () {
 
     $('#sendEndpoint').text(adminApiBase + '/send');
 
-    if (adminToken) {
-        adminRequest('GET', '/admin/api/session').done(function (result) {
-            if (result && result.success) openDashboard(result.admin);
-            else setLoginMode();
-        }).fail(setLoginMode);
-    } else {
-        setLoginMode();
-    }
+    /* No-login mode: open the complete dashboard immediately. */
+    openDashboard({
+        username: 'Akses Langsung',
+        role: 'EDP',
+        permissions: {
+            dataGateway: true,
+            pairing: true,
+            history: true,
+            historyDelete: true,
+            diagnostics: true,
+            integration: true,
+            testSend: true
+        }
+    });
 
     var btn = document.getElementById('backToTop');
     if (btn) {
