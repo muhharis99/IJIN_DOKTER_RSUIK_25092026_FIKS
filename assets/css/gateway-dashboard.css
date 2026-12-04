@@ -492,3 +492,45 @@ footer.dashboard-footer a { color: #fff; font-weight: 700; text-decoration: unde
     min-width: 130px;
   }
 }
+
+ 
+/* Header QR action kept visible in dashboard mode, aligned like LAB controls. */
+.topbar .btn-scan-top {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  display: inline-flex;
+  min-height: 29px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 10px;
+  transform: translateY(-50%);
+  border: 1px solid var(--lab-coral);
+  border-radius: 0;
+  background: var(--lab-coral);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.topbar .btn-scan-top:hover,
+.topbar .btn-scan-top:focus {
+  border-color: #e96e4d;
+  background: #e96e4d;
+  color: #fff;
+}
+@media (max-width: 680px) {
+  .app-shell.dashboard-mode .topbar {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .app-shell.dashboard-mode .topbar .btn-scan-top {
+    left: 8px;
+    min-height: 27px;
+    padding: 4px 7px;
+    font-size: 9px;
+  }
+}
