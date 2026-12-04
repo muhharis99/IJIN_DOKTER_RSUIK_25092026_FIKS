@@ -53,10 +53,10 @@ $(document).ready(function () {
 
         var $panelIntegration = $('<section id="panelIntegration" class="tab-panel" role="tabpanel"></section>');
         if ($notices.length) $panelIntegration.append($('<div class="notice-stack"></div>').append($notices));
-        $panelIntegration.append($('<section class="panel-section"><div class="section-bar">INTEGRASI NOTIFIKASI PRAKTIK DOKTER</div><div class="panel-content"><div class="field-row mb-2"><label>Endpoint pengiriman:</label><div class="readonly-field" id="sendEndpoint">-</div></div><div class="field-row mb-2"><label>Metode:</label><div class="readonly-field">POST · application/json</div></div><div class="field-row mb-2"><label>Parameter:</label><div class="readonly-field">numbers, message, event_key</div></div><div class="integration-code" id="sendPayloadExample">{\\n  "numbers": "081234567890",\\n  "message": "Pengumuman perubahan jadwal praktik dokter",\\n  "event_key": "kunci-event"\\n}</div><div class="d-flex flex-wrap gap-2 mt-2"><a href="index_kontrol.php" class="btn-coral"><i class="bi bi-calendar-check me-1"></i> Modul Kontrol Pasien</a></div><div class="info-note mt-2">Form asli tetap memakai antrean PHP, kebijakan penerima, endpoint pengiriman dan database riwayat aplikasi.</div></div></section><section class="panel-section"><div class="section-bar">UJI COBA KIRIM WHATSAPP</div><div class="panel-content"><form id="testSendForm"><div class="field-row"><label for="testSendNumber">Nomor WhatsApp Tujuan:</label><input id="testSendNumber" class="form-control" type="text" placeholder="Contoh: 081234567890" required></div><div class="field-row"><label for="testSendMessage">Pesan Teks:</label><textarea id="testSendMessage" class="form-control" rows="3" placeholder="Tulis pesan uji coba..." required></textarea></div><div class="d-flex justify-content-end mt-2"><button type="submit" class="btn-coral"><i class="bi bi-send me-1"></i> Kirim Uji Coba</button></div></form><p class="help-text">Fitur ini hanya tersedia bagi administrator EDP.</p></div></section>'));
+        $panelIntegration.append($('<section class="panel-section"><div class="section-bar">INTEGRASI NOTIFIKASI PRAKTIK DOKTER</div><div class="panel-content"><div class="field-row mb-2"><label>Endpoint pengiriman:</label><div class="readonly-field" id="sendEndpoint">-</div></div><div class="field-row mb-2"><label>Metode:</label><div class="readonly-field">POST · application/json</div></div><div class="field-row mb-2"><label>Parameter:</label><div class="readonly-field">numbers, message, event_key</div></div><div class="integration-code" id="sendPayloadExample">{\\n  "numbers": "081234567890",\\n  "message": "Pengumuman perubahan jadwal praktik dokter",\\n  "event_key": "kunci-event"\\n}</div><div class="d-flex flex-wrap gap-2 mt-2"><button type="button" id="copyEndpoint" class="btn-coral"><i class="bi bi-clipboard me-1"></i> Salin Endpoint</button><button type="button" id="copyPayload" class="btn-outline-soft"><i class="bi bi-clipboard-check me-1"></i> Salin Payload</button><a href="index_kontrol.php" class="btn-coral"><i class="bi bi-calendar-check me-1"></i> Modul Kontrol Pasien</a></div><div class="info-note mt-2">Form asli tetap memakai antrean PHP, kebijakan penerima, endpoint pengiriman dan database riwayat aplikasi.</div></div></section><section class="panel-section"><div class="section-bar">UJI COBA KIRIM WHATSAPP</div><div class="panel-content"><form id="testSendForm"><div class="field-row"><label for="testSendNumber">Nomor WhatsApp Tujuan:</label><input id="testSendNumber" class="form-control" type="text" placeholder="Contoh: 081234567890" required></div><div class="field-row"><label for="testSendMessage">Pesan Teks:</label><textarea id="testSendMessage" class="form-control" rows="3" placeholder="Tulis pesan uji coba..." required></textarea></div><div class="d-flex justify-content-end mt-2"><button type="submit" class="btn-coral"><i class="bi bi-send me-1"></i> Kirim Uji Coba</button></div></form><p class="help-text">Fitur ini hanya tersedia bagi administrator EDP.</p></div></section>'));
         if ($sendCard.length) $panelIntegration.append($sendCard);
 
-        var $panelHistory = $('<section id="panelHistory" class="tab-panel" role="tabpanel"><section class="panel-section"><div class="section-bar">RIWAYAT PENGIRIMAN NOTIFIKASI PRAKTIK DOKTER</div><div class="panel-content"><div class="history-toolbar"><div><strong>Aktivitas Pengiriman Notifikasi</strong><p class="help-text mb-0">Sumber data dan filter menggunakan riwayat database asli IJIN DOKTER.</p></div><button type="button" id="refreshHistory" class="btn-coral"><i class="bi bi-arrow-clockwise me-1"></i> Refresh Riwayat</button></div></div></section></section>');
+        var $panelHistory = $('<section id="panelHistory" class="tab-panel" role="tabpanel"><section class="panel-section"><div class="section-bar">RIWAYAT PENGIRIMAN NOTIFIKASI PRAKTIK DOKTER</div><div class="panel-content"><div class="history-toolbar"><div><strong>Aktivitas Pengiriman Notifikasi</strong><p class="help-text mb-0">Sumber data dan filter menggunakan riwayat database asli IJIN DOKTER.</p></div><button type="button" id="refreshHistory" class="btn-coral"><i class="bi bi-arrow-clockwise me-1"></i> Refresh Riwayat</button></div><div id="historySummary" class="history-summary">Memuat ringkasan riwayat...</div></div></section></section>');
         if ($filterPanel.length) $panelHistory.find('.panel-content').append($filterPanel);
         if ($tableWrapper.length) $panelHistory.find('.panel-content').append($tableWrapper);
 
@@ -87,6 +87,19 @@ $(document).ready(function () {
         tableInitialized = true;
 
         $('#TblBtlKirim tbody').empty();
+        $('#TblBtlKirim').off('xhr.dt.dashboardSummary').on('xhr.dt.dashboardSummary', function (event, settings, json) {
+            if (!json || !json.summary) return;
+            var summary = json.summary;
+            $('#historySummary').text(
+                'Total: ' + (summary.total || 0) +
+                ' | Terkirim: ' + (summary.sent || 0) +
+                ' | Gagal: ' + (summary.failed || 0) +
+                ' | Ditahan: ' + (summary.blocked || 0) +
+                ' | Opt-out: ' + (summary.optout || 0) +
+                ' | Duplikat: ' + (summary.duplicate || 0) +
+                ' | Belum diproses: ' + (summary.pending || 0)
+            );
+        });
 
         table = $('#TblBtlKirim').DataTable({
             responsive: false,
@@ -680,6 +693,38 @@ $(document).ready(function () {
             }).fail(function (xhr) {
                 Swal.fire('Logout gagal', xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Tidak dapat mengganti akun.', 'error');
             });
+        });
+    });
+
+    function copyDashboardText(text) {
+        var value = String(text || '');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(value);
+        }
+        var helper = document.createElement('textarea');
+        helper.value = value;
+        helper.style.position = 'fixed';
+        helper.style.opacity = '0';
+        document.body.appendChild(helper);
+        helper.select();
+        var copied = document.execCommand('copy');
+        document.body.removeChild(helper);
+        return copied ? Promise.resolve() : Promise.reject(new Error('Clipboard tidak tersedia.'));
+    }
+
+    $('#copyEndpoint').on('click', function () {
+        copyDashboardText($('#sendEndpoint').text()).then(function () {
+            Swal.fire({ toast: true, position: 'top-end', timer: 1600, showConfirmButton: false, icon: 'success', title: 'Endpoint disalin' });
+        }).catch(function () {
+            Swal.fire('Tidak dapat menyalin', 'Salin endpoint secara manual.', 'warning');
+        });
+    });
+
+    $('#copyPayload').on('click', function () {
+        copyDashboardText($('#sendPayloadExample').text()).then(function () {
+            Swal.fire({ toast: true, position: 'top-end', timer: 1600, showConfirmButton: false, icon: 'success', title: 'Payload disalin' });
+        }).catch(function () {
+            Swal.fire('Tidak dapat menyalin', 'Salin payload secara manual.', 'warning');
         });
     });
 
