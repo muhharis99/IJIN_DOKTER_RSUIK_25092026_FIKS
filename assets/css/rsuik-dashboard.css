@@ -1,0 +1,120 @@
+/* RSUIK dashboard visual refresh inspired by LAB_RSUIK_25092026_FIKS. Presentation layer only. */
+:root{--rs-green:#399f70;--rs-green-dark:#2d895f;--rs-green-pale:#edf6f1;--rs-coral:#fb805c;--rs-coral-dark:#e96e4d;--rs-line:#cfcfcf;--rs-muted:#818181;--rs-font:Arial,Helvetica,sans-serif}
+html{min-height:100%;scroll-behavior:smooth}
+body.rsuik-dashboard-page{min-height:100vh;margin:0;border-top:3px solid var(--rs-green);background:#f7f7f7;color:#333;font:12px/1.45 var(--rs-font);overflow-x:hidden}
+body.rsuik-dashboard-page *,body.rsuik-dashboard-page *:before,body.rsuik-dashboard-page *:after{box-sizing:border-box}
+body.rsuik-dashboard-page button,body.rsuik-dashboard-page input,body.rsuik-dashboard-page select,body.rsuik-dashboard-page textarea{font-family:inherit}
+.app-shell{display:flex;flex-direction:column;width:min(1320px,calc(100% - 36px));min-height:calc(100vh - 3px);margin:0 auto;padding:0 12px;border-right:1px solid #d8d8d8;border-left:1px solid #d8d8d8;background:#fff}
+.navbar,.navbar.navbar-dark{position:relative;top:auto;z-index:10;display:flex;flex-wrap:wrap;width:100%;min-height:66px;margin:0;padding:10px 14px;border:0;border-bottom:1px solid #e8e8e8;background:#fff!important;box-shadow:none}
+.navbar-brand,.navbar-dark .navbar-brand{display:flex;align-items:center;gap:9px;margin:0;padding:0;color:#333!important;font-size:17px;font-weight:600}
+.navbar-brand .brand-icon{display:flex;width:38px;height:38px;flex:0 0 38px;align-items:center;justify-content:center;border-radius:4px;background:var(--rs-green);color:#fff;font-size:18px}
+.navbar-brand .brand-sub{display:block;margin-top:3px;color:var(--rs-muted);font-size:10px;font-weight:400;line-height:1.2}
+.navbar .navbar-collapse{justify-content:flex-end}.navbar .navbar-toggler{border:1px solid var(--rs-line);border-radius:2px;color:#333}.navbar .navbar-toggler-icon{filter:invert(1) grayscale(1)}
+.btn-scan{display:inline-flex;min-height:32px;align-items:center;justify-content:center;gap:6px;padding:7px 12px;border:1px solid var(--rs-coral);border-radius:2px;background:var(--rs-coral);color:#fff!important;font-size:12px;font-weight:600;text-decoration:none}
+.btn-scan:hover,.btn-scan:focus{border-color:var(--rs-coral-dark);background:var(--rs-coral-dark);color:#fff!important;text-decoration:none;transform:none}
+.page-wrapper{width:100%;max-width:none;flex:1 0 auto;margin:0;padding:15px 12px 20px}
+.workspace-layout{display:grid;grid-template-columns:minmax(230px,27%) minmax(0,1fr);align-items:start;gap:20px}.dashboard-sidebar,.main-panel{min-width:0}
+.sidebar-block,.panel-section{margin-bottom:16px}
+.section-bar{display:flex;min-height:29px;align-items:center;gap:7px;padding:6px 8px;background:var(--rs-green);color:#fff;font-size:12px;font-weight:600;line-height:1.3;text-transform:uppercase}
+.section-body,.panel-content{padding:11px;border:1px solid #dedede;border-top:0;background:#fff}
+.field-label,.form-label-modern{display:block;margin:0 0 5px;color:#333;font-size:11px;font-weight:700}
+.readonly-field{min-height:25px;padding:5px 7px;border:1px solid #c8c8c8;background:#f3f3f3;color:#444;overflow-wrap:anywhere}
+.side-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #ededed;font-size:11px}.side-row:last-child{border-bottom:0}.side-row span{color:#777}.side-row strong{color:#333;text-align:right;overflow-wrap:anywhere}
+.summary-number{color:var(--rs-green-dark);font-size:28px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}.summary-label{margin:4px 0 7px;color:#777;font-size:10px}
+.sidebar-help{margin:0;padding-left:17px;color:#686868;font-size:11px;line-height:1.65}.sidebar-help li+li{margin-top:4px}.sidebar-note{color:#666;font-size:11px;line-height:1.6}.sidebar-note strong{color:#333}
+.notice-stack{display:grid;gap:7px;margin-bottom:15px}
+.info-banner{display:flex;align-items:flex-start;gap:9px;margin:0;padding:9px 11px;border:1px solid #dedede;border-radius:0;font-size:11px;line-height:1.55}.info-banner.warning{border-color:#eadca8;background:#fff9df;color:#685a29}.info-banner.info{border-color:#b8d7eb;background:#eef7fc;color:#315c76}.info-banner i{margin-top:1px;font-size:14px}
+.card-modern{margin:0 0 16px!important;overflow:hidden;border:1px solid #dedede;border-radius:0;background:#fff;box-shadow:none}
+.card-header-modern{display:flex;min-height:29px;align-items:center;gap:7px;padding:6px 8px;border:0;border-radius:0;background:var(--rs-green);color:#fff;font-size:12px;font-weight:600}.card-header-modern i{font-size:13px}.card-body-modern{padding:13px}
+.form-label-modern{margin-bottom:5px;text-transform:uppercase;letter-spacing:.15px}
+.form-control-modern,body.rsuik-dashboard-page .form-control,body.rsuik-dashboard-page .form-select{display:block;width:100%;min-height:29px;padding:5px 8px;border:1px solid #c8c8c8;border-radius:0;background:#fff;color:#444;font:12px/1.4 var(--rs-font);box-shadow:none}
+.form-control-modern:focus,body.rsuik-dashboard-page .form-control:focus,body.rsuik-dashboard-page .form-select:focus{border-color:var(--rs-green);outline:0;box-shadow:0 0 0 2px rgba(57,159,112,.12)}
+.form-control-modern[readonly],body.rsuik-dashboard-page .form-control[readonly]{background:#f3f3f3;cursor:default}textarea.form-control-modern{min-height:190px;resize:vertical;line-height:1.55}
+.btn-modern{display:inline-flex;min-height:32px;align-items:center;justify-content:center;gap:6px;padding:7px 12px;border:1px solid transparent;border-radius:2px;font-size:12px;font-weight:600;line-height:1.2;transition:background-color .15s,border-color .15s}
+.btn-modern.primary{width:100%;min-height:38px;padding:9px 13px;border-color:var(--rs-coral);background:var(--rs-coral);color:#fff;font-size:13px}.btn-modern.primary:hover,.btn-modern.primary:focus{border-color:var(--rs-coral-dark);background:var(--rs-coral-dark);color:#fff;transform:none}
+.btn-modern.secondary{border-color:var(--rs-line);background:#fff;color:#444}.btn-modern.secondary:hover,.btn-modern.secondary:focus{border-color:#aaa;background:#f0f0f0;color:#222}
+.empty-state{padding:35px 14px;color:#777;text-align:center}.empty-state i{display:block;margin-bottom:8px;color:#a9a9a9;font-size:34px}.empty-state p{color:#444;font-size:13px}
+.section-divider{display:flex;min-height:29px;align-items:center;margin:0;padding:6px 8px;background:var(--rs-green);color:#fff}.section-divider hr{display:none}.section-divider span{color:#fff;font-size:12px;font-weight:600;line-height:1.3;text-transform:uppercase}
+.filter-panel{margin:0;padding:12px;border:1px solid #dedede;border-radius:0;background:#fff}.filter-panel .row{row-gap:9px}.filter-panel label{display:block;margin-bottom:4px;color:#444;font-size:10px;font-weight:700;letter-spacing:.15px;text-transform:uppercase}.filter-panel .btn{min-height:29px;padding:6px 10px;border-radius:2px!important;font-size:11px}
+.table-wrapper{overflow:hidden;margin-top:10px;border:1px solid #dedede;border-radius:0;background:#fff}.table-wrapper>.p-3{padding:10px!important}
+#TblBtlKirim{margin-bottom:0;border-collapse:collapse}#TblBtlKirim thead th{padding:8px 9px;border:1px solid var(--rs-line);background:var(--rs-green);color:#fff;font-size:10px;font-weight:700;letter-spacing:.15px;text-transform:uppercase;white-space:nowrap}
+#TblBtlKirim tbody td{padding:8px 9px;border-color:#e4e4e4;color:#444;font-size:11px;line-height:1.45;vertical-align:middle}#TblBtlKirim tbody tr:hover{background:var(--rs-green-pale)}
+.badge-status{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;border:1px solid transparent;border-radius:2px;font-size:10px;font-weight:700;white-space:nowrap}.badge-status.sent{border-color:#b6d9c5;background:#e5f3eb;color:#236443}.badge-status.failed{border-color:#efc2c2;background:#fff0f0;color:#a33c3c}.badge-status.unknown{border-color:#e0d8b9;background:#fff9e5;color:#76642c}
+.dataTables_wrapper{color:#555;font-size:11px}.dataTables_wrapper .dataTables_filter input,.dataTables_wrapper .dataTables_length select{min-height:27px;padding:3px 6px;border:1px solid #c8c8c8;border-radius:0;background:#fff;font-size:11px}.dataTables_wrapper .dataTables_info{padding-top:9px;color:#777;font-size:10px}.dataTables_wrapper .dataTables_paginate{padding-top:6px}
+.dataTables_wrapper .dataTables_paginate .paginate_button{padding:4px 8px!important;border-radius:2px!important;font-size:10px}.dataTables_wrapper .dataTables_paginate .paginate_button.current,.dataTables_wrapper .dataTables_paginate .paginate_button.current:hover{border:1px solid var(--rs-green)!important;background:var(--rs-green)!important;color:#fff!important}.dataTables_wrapper .dataTables_paginate .paginate_button:hover{border:1px solid #b8ddc9!important;background:var(--rs-green-pale)!important;color:#245b40!important}
+.skeleton-row td{padding:9px!important}.skeleton-bar{height:12px;border-radius:1px;background:linear-gradient(90deg,#f0f0f0 25%,#e2e2e2 50%,#f0f0f0 75%);background-size:200% 100%;animation:rs-skeleton 1.2s infinite}@keyframes rs-skeleton{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.modal-content{overflow:hidden;border:1px solid #cfcfcf;border-radius:2px;box-shadow:0 10px 35px rgba(0,0,0,.18)}.modal-header{padding:10px 14px;border:0;border-radius:0;background:var(--rs-green);color:#fff}.modal-title{font-size:14px;font-weight:600}.modal-header .close{color:#fff;opacity:.85;text-shadow:none}.modal-header .close:hover{color:#fff;opacity:1}.modal-body{padding:16px!important}
+.wa-status-panel{margin-top:14px;padding:12px;border:1px solid #d6d6d6;border-radius:2px;background:#f8f8f8;text-align:left}.wa-status-title{color:#444;font-size:12px;font-weight:700}.wa-status-message{margin-top:3px;color:#333;font-size:12px;font-weight:600}.wa-status-meta{display:block;margin-top:3px;color:#777;font-size:10px}
+.wa-status-badge{flex-shrink:0;padding:4px 7px;border-radius:2px;background:#eee;color:#666;font-size:9px;font-weight:700;letter-spacing:.2px}.wa-status-badge.ready{background:#e5f3eb;color:#236443}.wa-status-badge.warning,.wa-status-badge.syncing{background:#fff5d8;color:#786126}.wa-status-badge.error,.wa-status-badge.disconnected{background:#fff0f0;color:#a33c3c}.wa-status-badge.loading,.wa-status-badge.starting{background:#edf5fb;color:#315c76}
+.wa-status-progress{height:7px;overflow:hidden;border-radius:2px;background:#e2e2e2}.wa-status-progress-bar{height:100%;background:var(--rs-green);transition:width .35s}.wa-status-events{margin:7px 0 0;padding:0;list-style:none}.wa-status-events li{display:flex;align-items:flex-start;gap:7px;padding:6px 0;border-bottom:1px solid #e5e5e5;font-size:10px;line-height:1.45}.wa-status-events li:last-child{border-bottom:0}.wa-status-event-time{min-width:62px;color:#777;font-variant-numeric:tabular-nums}.wa-status-event-icon{width:14px;flex-shrink:0}.wa-status-updated{color:#777;font-size:9px}
+footer{margin-top:auto;padding:9px 12px;border-top:1px solid #2d895f;background:var(--rs-green)!important;color:rgba(255,255,255,.92);font-size:10px;text-align:center}footer a{color:#fff;font-weight:700;text-decoration:underline}footer a:hover{color:#fff;text-decoration:none}
+#backToTop{position:fixed;right:20px;bottom:20px;z-index:9999;display:none;width:38px;height:38px;align-items:center;justify-content:center;border:1px solid var(--rs-green-dark);border-radius:2px;background:var(--rs-green);color:#fff;font-size:15px}#backToTop:hover{background:var(--rs-green-dark)}
+/* Companion patient-control data view */
+body.kontrol-page .navbar{width:min(1320px,calc(100% - 36px));margin:0 auto;padding:10px 14px;border-right:1px solid #d8d8d8;border-left:1px solid #d8d8d8}
+body.kontrol-page .navbar .navbar-brand{color:#333!important}body.kontrol-page .navbar .nav-link{margin:2px;padding:7px 10px;border:1px solid transparent;color:#444!important;font-size:11px;font-weight:600}
+body.kontrol-page .navbar .nav-link:hover,body.kontrol-page .navbar .nav-link.active{border-color:#d7e9df;background:var(--rs-green-pale);color:var(--rs-green-dark)!important}body.kontrol-page .navbar .nav-link.btn-warning{border-color:var(--rs-coral);border-radius:2px;background:var(--rs-coral)!important;color:#fff!important}
+body.kontrol-page .container{width:min(1280px,calc(100% - 36px));max-width:none;min-height:calc(100vh - 165px);margin:14px auto 0;padding:18px;border-right:1px solid #d8d8d8;border-left:1px solid #d8d8d8;background:#fff}
+body.kontrol-page .container form{border:1px solid #dedede!important;border-radius:0!important;background:#fff!important;box-shadow:none}body.kontrol-page .container form:before{display:block;margin:-24px -24px 16px;padding:7px 9px;background:var(--rs-green);color:#fff;content:"RINGKASAN NOTIFIKASI KONTROL PASIEN";font-size:12px;font-weight:700}
+body.kontrol-page .container .form-label{color:#444;font-size:11px;font-weight:700}body.kontrol-page .container .form-control{min-height:30px;border:1px solid #c8c8c8;border-radius:0;font-size:12px}body.kontrol-page .container textarea.form-control{min-height:140px}body.kontrol-page footer{width:min(1320px,calc(100% - 36px));margin:0 auto}
+@media(max-width:900px){.workspace-layout{grid-template-columns:minmax(195px,30%) minmax(0,1fr);gap:14px}.page-wrapper{padding:12px 8px 16px}}
+@media(max-width:680px){.app-shell{width:100%;padding:0 7px;border:0}.navbar{min-height:58px;padding:8px}.navbar-brand{font-size:14px}.navbar-brand .brand-icon{width:32px;height:32px;flex-basis:32px;font-size:15px}.navbar .navbar-collapse{flex-basis:100%;padding-top:8px}.navbar .navbar-nav{align-items:stretch!important}.btn-scan{width:100%}.page-wrapper{padding:10px 4px 14px}.workspace-layout{grid-template-columns:1fr;gap:10px}.dashboard-sidebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.sidebar-block{margin:0}.sidebar-block:last-child{grid-column:1/-1}.main-panel{min-width:0}.card-body-modern{padding:10px}.filter-panel{padding:9px}.table-wrapper>.p-3{padding:7px!important}.modal-dialog{margin:10px}body.kontrol-page .navbar,body.kontrol-page .container,body.kontrol-page footer{width:100%}body.kontrol-page .navbar{border-right:0;border-left:0}body.kontrol-page .container{min-height:calc(100vh - 145px);margin-top:0;padding:12px;border:0}body.kontrol-page .container form:before{margin:-20px -20px 14px}}
+@media(max-width:420px){.dashboard-sidebar{grid-template-columns:1fr}.sidebar-block:last-child{grid-column:auto}.info-banner{padding:8px;font-size:10px}.summary-number{font-size:24px}body.kontrol-page .container form:before{margin:-16px -16px 12px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* The secondary control page imports this theme through assets/css/master.css. */
+body:not(.rsuik-dashboard-page) {
+    min-height: 100vh;
+    margin: 0;
+    border-top: 3px solid var(--rs-green);
+    background: #f7f7f7;
+    color: #333;
+    font: 12px/1.45 var(--rs-font);
+}
+body:not(.rsuik-dashboard-page) > .navbar {
+    width: min(1320px, calc(100% - 36px));
+    margin: 0 auto;
+    padding: 10px 14px;
+    border-right: 1px solid #d8d8d8;
+    border-left: 1px solid #d8d8d8;
+}
+body:not(.rsuik-dashboard-page) > .container {
+    width: min(1280px, calc(100% - 36px));
+    max-width: none;
+    min-height: calc(100vh - 165px);
+    margin: 14px auto 0;
+    padding: 18px;
+    border-right: 1px solid #d8d8d8;
+    border-left: 1px solid #d8d8d8;
+    background: #fff;
+}
+body:not(.rsuik-dashboard-page) > .container form {
+    border: 1px solid #dedede !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    box-shadow: none;
+}
+body:not(.rsuik-dashboard-page) > .container form::before {
+    display: block;
+    margin: -24px -24px 16px;
+    padding: 7px 9px;
+    background: var(--rs-green);
+    color: #fff;
+    content: "RINGKASAN NOTIFIKASI KONTROL PASIEN";
+    font-size: 12px;
+    font-weight: 700;
+}
+body:not(.rsuik-dashboard-page) > .container .form-label { color: #444; font-size: 11px; font-weight: 700; }
+body:not(.rsuik-dashboard-page) > .container .form-control { min-height: 30px; border: 1px solid #c8c8c8; border-radius: 0; font-size: 12px; }
+body:not(.rsuik-dashboard-page) > .container textarea.form-control { min-height: 140px; }
+body:not(.rsuik-dashboard-page) > footer {
+    width: min(1320px, calc(100% - 36px));
+    margin: 0 auto;
+}
+@media (max-width: 680px) {
+    body:not(.rsuik-dashboard-page) > .navbar,
+    body:not(.rsuik-dashboard-page) > .container,
+    body:not(.rsuik-dashboard-page) > footer { width: 100%; }
+    body:not(.rsuik-dashboard-page) > .navbar { border-right: 0; border-left: 0; }
+    body:not(.rsuik-dashboard-page) > .container { min-height: calc(100vh - 145px); margin-top: 0; padding: 12px; border: 0; }
+    body:not(.rsuik-dashboard-page) > .container form::before { margin: -20px -20px 14px; }
+}
