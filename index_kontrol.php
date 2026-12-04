@@ -2,7 +2,7 @@
 require_once __DIR__ . '/php/bootstrap.php';
 rsuik_require_admin();
 try {
-    $conn = rsuik_db_connect('rme');
+    $conn = rsuik_db_connect((string)rsuik_env('WA_DB_RME_NAME', 'rme'));
 } catch (Throwable $error) {
     http_response_code(503);
     exit('Database kontrol pasien tidak tersedia. Periksa konfigurasi server.');
@@ -58,10 +58,10 @@ mysqli_close($conn);
         <div class="collapse navbar-collapse" id="navbarNav">
             <ul class="navbar-nav ml-auto">
                 <li class="nav-item ">
-                    <a class="nav-link" href="http://192.168.0.93/service_wa_with_venom">IJIN DOKTER</a>
+                    <a class="nav-link" href="./index.php">IJIN DOKTER</a>
                 </li>
                 <li class="nav-item active">
-                    <a class="nav-link" href="http://192.168.0.93/service_wa_with_venom/index_kontrol.php">KONTROL PASIEN</a>
+                    <a class="nav-link" href="./index_kontrol.php">KONTROL PASIEN</a>
                 </li>
                 <li class="nav-item">
                     &nbsp;&nbsp;&nbsp;&nbsp;

@@ -76,75 +76,36 @@ module.exports = function registerAdminApi(app, options) {
   });
 
   app.get('/admin/api/qr', requireAdmin, function (req, res) {
-    var qr = gateway.getQrDataUrl();
-    if (!qr) {
-      return res.status(404).json({
-        success: false,
-        code: 'QR_NOT_READY',
-        message: 'QR belum tersedia. Gunakan Buat QR Baru atau tunggu proses pairing.'
-      });
-    }
-
     noCache(res);
-    return res.json({ success: true, qr: qr, lastQrAt: gateway.getConnectionStatus().lastQrAt });
+    return res.status(410).json({
+      success: false,
+      code: 'QR_NOT_SUPPORTED',
+      message: 'WhatsApp Business Cloud API tidak menggunakan QR pairing.'
+    });
   });
 
-  app.post('/admin/api/qr', requireAdmin, async function (req, res) {
-    try {
-      await gateway.requestNewQr();
-      noCache(res);
-      return res.json({ success: true, message: 'Permintaan QR baru diterima.' });
-    } catch (error) {
-      var statusCode = error.code === 'SEND_IN_PROGRESS' ? 409 : 400;
-      return res.status(statusCode).json({
-        success: false,
-        code: error.code || 'QR_REQUEST_FAILED',
-        message: error.message || 'Tidak dapat membuat QR baru.'
-      });
-    }
+  app.post('/admin/api/qr', requireAdmin, function (req, res) {
+    return res.status(410).json({
+      success: false,
+      code: 'QR_NOT_SUPPORTED',
+      message: 'Daftarkan dan kelola nomor bisnis melalui Meta Business Manager.'
+    });
   });
 
-  app.post('/admin/api/restart', requireAdmin, async function (req, res) {
-    try {
-      await gateway.restartConnection();
-      noCache(res);
-      return res.json({
-        success: true,
-        message: 'Koneksi WhatsApp sedang diinisialisasi ulang. Sesi tersimpan tetap dipertahankan.'
-      });
-    } catch (error) {
-      var statusCode = error.code === 'SEND_IN_PROGRESS' || error.code === 'LIFECYCLE_IN_PROGRESS' ? 409 : 500;
-      return res.status(statusCode).json({
-        success: false,
-        code: error.code || 'RESTART_FAILED',
-        message: error.message || 'Restart koneksi gagal.'
-      });
-    }
+  app.post('/admin/api/restart', requireAdmin, function (req, res) {
+    return res.status(410).json({
+      success: false,
+      code: 'CLOUD_API_MANAGED_BY_META',
+      message: 'Koneksi Cloud API dikelola oleh Meta. Tidak ada client browser lokal untuk direstart.'
+    });
   });
 
-  app.post('/admin/api/logout-account', requireAdmin, async function (req, res) {
-    if (String(req.body && req.body.confirm || '') !== 'LOGOUT') {
-      return res.status(400).json({
-        success: false,
-        message: 'Konfirmasi logout tidak valid.'
-      });
-    }
-
-    try {
-      await gateway.logoutAndSwitchAccount();
-      noCache(res);
-      return res.json({
-        success: true,
-        message: 'Sesi WhatsApp lama dihapus. Scan QR baru menggunakan nomor pengganti.'
-      });
-    } catch (error) {
-      var statusCode = error.code === 'SEND_IN_PROGRESS' || error.code === 'LIFECYCLE_IN_PROGRESS' ? 409 : 500;
-      return res.status(statusCode).json({
-        success: false,
-        code: error.code || 'LOGOUT_FAILED',
-        message: error.message || 'Logout dan pergantian nomor gagal.'
-      });
-    }
+  app.post('/admin/api/logout-account', requireAdmin, function (req, res) {
+    return res.status(410).json({
+      success: false,
+      code: 'CLOUD_API_MANAGED_BY_META',
+      message: 'Pengelolaan nomor Cloud API dilakukan melalui Meta Business Manager.'
+    });
   });
 
   app.post('/admin/api/test-send', requirePermission('testSend'), async function (req, res) {
@@ -159,7 +120,11 @@ module.exports = function registerAdminApi(app, options) {
     }
 
     try {
-      var result = await gateway.sendMessage(number, message, 'ADMIN-TEST');
+      var result = await gateway.sendMessage([{
+        number: number,
+        message: message,
+        recordIds: []
+      }], 'ADMIN-TEST-' + Date.now());
       var resultRows = Array.isArray(result) ? result : [];
       var sentCount = resultRows.filter(function (row) { return Number(row.status) === 1; }).length;
       var allSent = resultRows.length > 0 && sentCount === resultRows.length;

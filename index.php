@@ -28,7 +28,10 @@ if ($result && mysqli_num_rows($result) > 0) {
         $hp = trim($row['no_hp']);
         if ($hp === '') continue;
 
-        $data[$row['pesan']][] = $hp;
+        $data[$hp][] = [
+            'id' => (int)$row['id'],
+            'pesan' => trim((string)$row['pesan'])
+        ];
 
         $allNumbers[$hp] = true;
         $pendingIds[] = (int)$row['id'];
@@ -47,27 +50,13 @@ $eventKey = hash('sha256', $eventKeySource);
 
 mysqli_close($conn);
 
-$pesanLines = '';
-$index = 1;
-foreach ($data as $pesan => $nums) {
-    $p = $pesan;
-    $p = str_replace("Assalamu'alaikum. ", '', $p);
-    $p = str_replace("Mohon ma'af atas ketidaknyamanannya. Mks (RSI KLATEN)", '', $p);
-    $p = str_replace("Mohon maaf atas ketidaknyamanannya. Mks (RSI KLATEN)", '', $p);
-    $p = str_replace("Kami beritahukan bahwa praktek ", '', $p);
-    $p = str_replace("Kami beritahukan bahwa ", '', $p);
-    $pesanLines .= $index . ". " . trim($p) . "\n\n";
-    $index++;
-}
-
-$pesanFull = "📢 *Pengumuman RSU Islam Klaten*\n\n"
-           . "Assalâmu'alaikum wr wb\n\n"
-           . "#SahabatSehatRSIKlaten Kami beritahukan perubahan jam praktik sebagai berikut :\n\n"
-           . $pesanLines
-           . "Mohon ma'af atas ketidaknyamanannya. Terimakasih 😊🙏🏻\n\n"
-           . "Wassalamu'alaikum wr wb\n"
-           . "—\n\n"
-           . "*RSU Islam Klaten*\n"
+$pesanFull = "📢 *Pengumuman RSU Islam Klaten*\\n\\n"
+           . "Assalâmu'alaikum wr wb\\n\\n"
+           . "Kami menyampaikan informasi perubahan jadwal praktik dokter yang relevan untuk Anda.\\n\\n"
+           . "Mohon maaf atas ketidaknyamanannya. Terima kasih.\\n\\n"
+           . "Wassalamu'alaikum wr wb\\n"
+           . "—\\n\\n"
+           . "*RSU Islam Klaten*\\n"
            . "_Ramah, Amanah, Profesional, Islami_ (RAPI)";
 ?>
 <!DOCTYPE html>
@@ -472,14 +461,15 @@ $pesanFull = "📢 *Pengumuman RSU Islam Klaten*\n\n"
 
                 <div class="mb-3">
                     <label class="form-label-modern">
-                        <i class="bi bi-chat-text"></i> &nbsp;Isi Pesan
+                        <i class="bi bi-chat-text"></i> &nbsp;Pengantar Pesan
                     </label>
                     <textarea id="message" name="message" class="form-control-modern" rows="10" readonly><?php echo htmlspecialchars($pesanFull); ?></textarea>
+                    <small class="text-muted">Rincian perubahan jadwal akan ditambahkan secara terpisah hanya untuk nomor penerima yang bersangkutan. Data penerima lain tidak disertakan.</small>
                 </div>
 
                 <div class="mb-3 d-flex" style="gap:.6rem;">
                     <button type="button" id="editMessage" class="btn-modern secondary" style="width:auto; flex:1;">
-                        <i class="bi bi-pencil-square"></i> Edit Pesan
+                        <i class="bi bi-pencil-square"></i> Edit Pengantar
                     </button>
                     <button type="button" id="cancelEdit" class="btn-modern secondary" style="display:none; width:auto; flex:1;">
                         <i class="bi bi-x-circle"></i> Batalkan Edit

@@ -377,7 +377,7 @@ $(document).ready(function () {
                 type:        'POST',
                 contentType: 'application/json',
                 data:        JSON.stringify({
-                    numbers: numbers,
+                    // The server builds a separate message per phone number from trusted DB rows.
                     message: message,
                     event_key: eventKey,
                     record_ids: (function () {
@@ -452,7 +452,7 @@ $(document).ready(function () {
 
     $('#editMessage').on('click', function () {
         Swal.fire({
-            title: 'Edit Pesan?',
+            title: 'Edit Pengantar Pesan?',
             text:  'Anda akan mengubah isi pesan sebelum dikirim.',
             icon:  'question',
             showCancelButton:  true,
@@ -485,13 +485,46 @@ $(document).ready(function () {
     var gatewayAuthorizationHeader = null;
 
     function getGatewayAuthorizationHeader() {
-        if (gatewayAuthorizationHeader) return gatewayAuthorizationHeader;
-        var username = window.prompt('Username akses WhatsApp Gateway:');
-        if (username === null || !String(username).trim()) throw new Error('Autentikasi dibatalkan.');
-        var password = window.prompt('Password akses WhatsApp Gateway:');
-        if (password === null || !password) throw new Error('Autentikasi dibatalkan.');
-        gatewayAuthorizationHeader = 'Basic ' + window.btoa(unescape(encodeURIComponent(String(username).trim() + ':' + password)));
+        if (!gatewayAuthorizationHeader) throw new Error('Sesi autentikasi gateway belum dibuat.');
         return gatewayAuthorizationHeader;
+    }
+
+    function requestGatewayCredentials() {
+        return Swal.fire({
+            title: 'Masuk ke WhatsApp Gateway',
+            html: '<input id="gateway-login-user" class="swal2-input" autocomplete="username" placeholder="Username">' +
+                  '<input id="gateway-login-password" class="swal2-input" type="password" autocomplete="current-password" placeholder="Password">',
+            focusConfirm: false,
+            showCancelButton: true,
+            confirmButtonText: 'Masuk',
+            cancelButtonText: 'Batal',
+            allowOutsideClick: false,
+            preConfirm: function () {
+                var username = String(document.getElementById('gateway-login-user').value || '').trim();
+                var password = String(document.getElementById('gateway-login-password').value || '');
+                if (!username || !password) {
+                    Swal.showValidationMessage('Username dan password wajib diisi.');
+                    return false;
+                }
+                return { username: username, password: password };
+            }
+        }).then(function (result) {
+            if (!result.isConfirmed || !result.value) return;
+            gatewayAuthorizationHeader = 'Basic ' + window.btoa(unescape(encodeURIComponent(
+                result.value.username + ':' + result.value.password
+            )));
+            adminRequest('GET', '/admin/api/session').done(function (session) {
+                if (session && session.success) openDashboard(session);
+            }).fail(function () {
+                gatewayAuthorizationHeader = null;
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Autentikasi Ditolak',
+                    text: 'Akun tidak valid atau gateway belum dikonfigurasi. Periksa kredensial LAB/EDP pada .env.',
+                    confirmButtonColor: '#0d6e4f'
+                }).then(requestGatewayCredentials);
+            });
+        });
     }
 
     function adminRequest(method, path, data) {
@@ -674,17 +707,12 @@ $(document).ready(function () {
     }
 
     function loadGatewayQr() {
-        adminRequest('GET', '/admin/api/qr').done(function (result) {
-            if (!result || !result.qr) return;
-            $('#gatewayQrPanelImage').attr('src', result.qr).show();
-            $('#qrPlaceholder').hide();
-            $('#qrStatus, #pairingQrState, #qrStatusText').text('QR tersedia');
-            $('#lastQr, #lastQrShort').text(formatGatewayDate(result.lastQrAt));
-        }).fail(function (xhr) {
-            $('#gatewayQrPanelImage').hide().removeAttr('src');
-            $('#qrPlaceholder').show().text(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'QR belum tersedia. Klik Buat QR Baru.');
-        });
+        // Meta Cloud API uses a registered business phone number; there is no local QR pairing.
+        $('#qrPlaceholder').text('Cloud API tidak menggunakan QR pairing lokal. Kelola nomor melalui Meta Business Manager.');
+        $('#gatewayQrPanelImage').hide().removeAttr('src');
+        return $.Deferred().resolve().promise();
     }
+
 
     $('#gatewayTabs').on('click', '.tab-button', function () {
         activateDashboardTab($(this).attr('data-panel'));
@@ -708,7 +736,8 @@ $(document).ready(function () {
         var phaseUi = {
             starting:      { badge: 'MEMULAI', className: 'starting', icon: 'bi-hourglass-split text-muted' },
             connecting:    { badge: 'MENGHUBUNGKAN', className: 'loading', icon: 'bi-arrow-repeat text-primary' },
-            qr_required:   { badge: 'MENUNGGU SCAN QR', className: 'warning', icon: 'bi-qr-code-scan text-warning' },
+            qr_required:   { badge: 'MENUNGGU KONFIGURASI META', className: 'warning', icon: 'bi-cloud text-warning' },
+            configuration_required: { badge: 'KONFIGURASI META DIPERLUKAN', className: 'warning', icon: 'bi-cloud-exclamation text-warning' },
             loading:       { badge: 'MEMUAT', className: 'loading', icon: 'bi-arrow-repeat text-primary' },
             authenticated: { badge: 'AUTENTIKASI', className: 'syncing', icon: 'bi-shield-check text-warning' },
             syncing:       { badge: 'SINKRONISASI', className: 'syncing', icon: 'bi-arrow-repeat text-warning' },
@@ -978,17 +1007,8 @@ $(document).ready(function () {
 
     $('#sendEndpoint').text(adminApiBase + '/send');
 
-    /* Authenticate against the Node API before revealing dashboard modules. */
-    adminRequest('GET', '/admin/api/session').done(function (session) {
-        if (session && session.success) openDashboard(session);
-    }).fail(function () {
-        Swal.fire({
-            icon: 'error',
-            title: 'Akses Gateway Ditolak',
-            text: 'Autentikasi gagal atau konfigurasi keamanan server belum lengkap.',
-            confirmButtonColor: '#0d6e4f'
-        });
-    });
+    /* Require a role-scoped LAB/EDP credential before exposing dashboard modules. */
+    requestGatewayCredentials();
 
     var btn = document.getElementById('backToTop');
     if (btn) {
