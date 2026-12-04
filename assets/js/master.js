@@ -1,49 +1,96 @@
 $(document).ready(function () {
-    /* Layout-only shell: keep all form/table/modal IDs and handlers untouched. */
+    /* Build the LAB-style dashboard shell from the live legacy PHP page.
+       index.php still renders the original navbar/page-wrapper, so normalize
+       that markup here before moving its real modules into the five tabs. */
     (function initializeRsuikDashboardLayout() {
         var $body = $('body');
         $body.addClass('rsuik-dashboard-page');
-        var dataThemeLink = document.createElement('link');
-        dataThemeLink.rel = 'stylesheet';
-        dataThemeLink.href = './assets/css/rsuik-dashboard.css?v=20261204';
-        document.head.appendChild(dataThemeLink);
-        var gatewayThemeLink = document.createElement('link');
-        gatewayThemeLink.rel = 'stylesheet';
-        gatewayThemeLink.href = './assets/css/gateway-dashboard.css?v=20261204';
-        document.head.appendChild(gatewayThemeLink);
-        var $oldShell = $('body > .app-shell').first();
+
+        if (!document.getElementById('rsuik-dashboard-styles')) {
+            var dataThemeLink = document.createElement('link');
+            dataThemeLink.id = 'rsuik-dashboard-styles';
+            dataThemeLink.rel = 'stylesheet';
+            dataThemeLink.href = './assets/css/rsuik-dashboard.css?v=20261204-tabs2';
+            document.head.appendChild(dataThemeLink);
+        }
+        if (!document.getElementById('gateway-dashboard-styles')) {
+            var gatewayThemeLink = document.createElement('link');
+            gatewayThemeLink.id = 'gateway-dashboard-styles';
+            gatewayThemeLink.rel = 'stylesheet';
+            gatewayThemeLink.href = './assets/css/gateway-dashboard.css?v=20261204-tabs2';
+            document.head.appendChild(gatewayThemeLink);
+        }
+
+        var $oldShell = $body.children('.app-shell').first();
+
+        /* Compatibility bridge for the actual legacy structure in index.php:
+           body > navbar + page-wrapper + qrModal + footer. */
+        if (!$oldShell.length) {
+            var $legacyNav = $body.children('nav.navbar').first();
+            var $legacyPage = $body.children('.page-wrapper').first();
+            if (!$legacyNav.length || !$legacyPage.length) {
+                console.error('Dashboard tidak dapat dibangun: navbar atau .page-wrapper lama tidak ditemukan.');
+                return;
+            }
+
+            $oldShell = $('<div class="app-shell legacy-source"></div>');
+            var $legacyModal = $body.children('#qrModal').first().detach();
+            var $legacyFooter = $body.children('footer').first().detach();
+            var $legacyBackToTop = $body.children('#backToTop').first().detach();
+
+            $legacyNav.detach();
+            $legacyPage.detach();
+
+            var $legacyMain = $('<main class="main-panel"></main>');
+            var $legacyNotices = $('<div class="notice-stack"></div>');
+            $legacyPage.children().detach().each(function () {
+                var $item = $(this);
+                if ($item.hasClass('info-banner')) $legacyNotices.append($item);
+                else $legacyMain.append($item);
+            });
+            if ($legacyNotices.children().length) $legacyMain.prepend($legacyNotices);
+            $legacyPage.empty().append($legacyMain);
+
+            $oldShell.append($legacyNav, $legacyPage);
+            if ($legacyModal.length) $oldShell.append($legacyModal);
+            if ($legacyFooter.length) $oldShell.append($legacyFooter);
+            $body.prepend($oldShell);
+            if ($legacyBackToTop.length) $body.append($legacyBackToTop);
+        }
+
         var $page = $oldShell.find('.page-wrapper').first();
         var $mainOld = $oldShell.find('.main-panel').first();
-        if (!$page.length || !$mainOld.length) return;
+        if (!$page.length || !$mainOld.length) {
+            console.error('Dashboard tidak dapat dibangun: .page-wrapper atau .main-panel tidak ditemukan.');
+            return;
+        }
 
         var $notices = $mainOld.find('.notice-stack').children('.info-banner').detach();
         var $sendCard = $mainOld.find('.card-modern').first().detach();
         var $filterPanel = $mainOld.find('.filter-panel').first().detach();
         var $tableWrapper = $mainOld.find('.table-wrapper').first().detach();
         var $oldModal = $oldShell.find('#qrModal').first();
-        var $qrImage = $oldModal.find('#qrImage').detach();
-        var $qrFallback = $oldModal.find('#qrFallback').detach();
+        /* Keep the original QR modal and its legacy port-8049 image flow alive.
+           Move only the connection-status panel into the new Pairing tab. */
         var $waPanel = $oldModal.find('#waConnectionPanel').detach();
+        if ($oldModal.length) $oldModal.detach().appendTo($body);
         $oldShell.remove();
 
         var $shell = $('<div class="app-shell login-mode"></div>');
         var $login = $('<section id="loginArea" class="login-area"><div class="login-card"><div class="login-card-body"><h2 class="login-title">Login WhatsApp Gateway</h2><div class="login-divider"></div><form id="loginForm"><label class="login-field-label" for="username">USERNAME :</label><input class="form-control" id="username" name="username" autocomplete="username" required><label class="login-field-label password-label" for="password">PASSWORD :</label><input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required><button type="submit" id="loginButton" class="btn-rme-login">Login</button><div id="loginError" class="login-error" role="alert"></div></form></div></div></section>');
         var $sidebar = $('<aside class="sidebar"><section class="sidebar-block"><div class="section-bar">UNIT / GATEWAY</div><div class="section-body"><label class="field-label">Gateway aktif:</label><div class="readonly-field mb-2"><i class="bi bi-hospital"></i> Notifikasi Praktik Dokter RSUIK</div><div class="side-row"><span>Alamat server</span><strong id="serverAddress">-</strong></div><div class="side-row"><span>Port gateway</span><strong>3000</strong></div><button type="button" id="refreshSide" class="btn-coral mt-2"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button></div></section><section class="sidebar-block"><div class="section-bar">LIST STATUS GATEWAY</div><div class="section-body p-0"><table class="status-table"><tbody><tr><td><span class="status-square ready"></span> READY — Siap mengirim</td></tr><tr><td><span class="status-square qr"></span> QR — Menunggu pairing</td></tr><tr><td><span class="status-square warn"></span> STARTING — Inisialisasi</td></tr><tr><td><span class="status-square bad"></span> ERROR / DISCONNECTED</td></tr></tbody></table><div class="px-2 py-1"><div class="side-row"><span>Status aktual</span><strong id="sideState">Memeriksa...</strong></div><div class="side-row"><span>Health check</span><strong id="sideHealth">-</strong></div></div></div></section><section class="sidebar-block"><div class="section-bar">AKUN WHATSAPP</div><div class="section-body"><div class="side-row"><span>Nomor</span><strong id="sideNumber">Belum terhubung</strong></div><div class="side-row"><span>Nama akun</span><strong id="sideName">-</strong></div><div class="side-row"><span>Platform</span><strong id="sidePlatform">-</strong></div></div></section></aside>');
-        var $header = $('<header class="topbar"><h1 class="page-title" id="pageTitle">WhatsApp Gateway Izin Dokter</h1><div class="welcome" id="headerWelcome">Welcome: <strong id="welcomeUser">Administrator</strong><button type="button" id="adminLogout" class="btn-admin-logout">Logout</button></div></header>');
+        var $header = $('<header class="topbar"><h1 class="page-title" id="pageTitle">WhatsApp Gateway Izin Dokter</h1><button type="button" id="btnScanWA" class="btn-scan-top"><i class="bi bi-qr-code-scan"></i> Scan Ulang WhatsApp</button><div class="welcome" id="headerWelcome">Welcome: <strong id="welcomeUser">Administrator</strong><button type="button" id="adminLogout" class="btn-admin-logout">Logout</button></div></header>');
 
         var $tabs = $('<div class="tabs" id="gatewayTabs" role="tablist" aria-label="Menu gateway"><button type="button" class="tab-button active" data-panel="panelData" role="tab" aria-selected="true">Data Gateway</button><button type="button" class="tab-button" data-panel="panelPairing" role="tab" aria-selected="false">Pengaturan Pairing WhatsApp</button><button type="button" class="tab-button" data-panel="panelDiagnostic" data-permission="diagnostics" role="tab" aria-selected="false">Diagnostik Gateway</button><button type="button" class="tab-button" data-panel="panelIntegration" data-permission="integration" role="tab" aria-selected="false">Integrasi Dokter</button><button type="button" class="tab-button" data-panel="panelHistory" role="tab" aria-selected="false">Riwayat Pengiriman</button></div>');
         var $panelData = $('<section id="panelData" class="tab-panel active" role="tabpanel"><section class="panel-section"><div class="section-bar">DATA GATEWAY</div><div class="panel-content"><div class="data-fields"><div><div class="field-row"><label>Status WhatsApp:</label><div class="readonly-field accent"><span id="stateDot" class="status-square"></span><strong id="stateValue">STARTING</strong></div></div><div class="field-row"><label>Nomor Akun:</label><div class="readonly-field" id="accountNumber">-</div></div><div class="field-row"><label>Nama Akun:</label><div class="readonly-field" id="accountName">Belum terhubung</div></div><div class="field-row"><label>Port Gateway:</label><div class="readonly-field accent">3000</div></div></div><div><div class="field-row"><label>Health Check:</label><div class="readonly-field accent" id="healthValue">Memeriksa...</div></div><div class="field-row"><label>QR Pairing:</label><div class="readonly-field" id="qrStatus">Menunggu</div></div><div class="field-row"><label>Platform:</label><div class="readonly-field" id="platformValue">-</div></div><div class="field-row"><label>Terhubung sejak:</label><div class="readonly-field" id="connectedAt">-</div></div></div></div><div class="help-text text-end" id="stateHint">Memeriksa koneksi WhatsApp...</div></div></section></section>');
 
         var $qrFrame = $('<div class="qr-frame" id="qrFrame"></div>');
-        var $qrPlaceholder = $('<div id="qrPlaceholder" class="qr-placeholder"><i class="bi bi-qr-code" style="display:block;font-size:42px;margin-bottom:8px;"></i>QR belum tersedia. Buat QR baru untuk memulai pairing.</div>');
-        $qrImage.attr('alt', 'QR pairing WhatsApp').css({maxWidth:'235px',display:'none',margin:'0 auto'});
-        $qrFallback.hide();
-        if ($qrImage.length) $qrFrame.append($qrImage);
-        if ($qrFallback.length) $qrFrame.append($qrFallback);
-        $qrFrame.append($qrPlaceholder);
+        var $qrPanelImage = $('<img id="gatewayQrPanelImage" alt="QR pairing WhatsApp Gateway" style="max-width:235px;display:none;margin:0 auto;">');
+        var $qrPlaceholder = $('<div id="qrPlaceholder" class="qr-placeholder"><i class="bi bi-qr-code" style="display:block;font-size:42px;margin-bottom:8px;"></i>QR belum tersedia. Ambil QR atau buat QR baru untuk memulai pairing.</div>');
+        $qrFrame.append($qrPanelImage).append($qrPlaceholder);
         if (!$waPanel.length) $waPanel = $('<div id="waConnectionPanel" class="wa-status-panel"></div>');
 
-        var $qrInfo = $('<div class="qr-info"><div class="section-bar">STATUS PAIRING</div><div class="side-row"><span>Status QR</span><strong id="qrStatusText">Menunggu</strong></div><div class="side-row"><span>Nomor WhatsApp</span><strong id="qrAccountNumber">-</strong></div><p class="help-text mt-2">Buka WhatsApp → Perangkat tertaut → Tautkan perangkat, kemudian pindai QR di sebelah kiri.</p><button type="button" id="btnScanWA" class="btn-coral w-100 mt-2"><i class="bi bi-qr-code-scan me-1"></i> Scan / Refresh QR</button><button type="button" id="getQr" class="btn-outline-soft w-100 mt-2"><i class="bi bi-eye me-1"></i> Ambil QR</button><button type="button" id="newQr" class="btn-coral w-100 mt-2"><i class="bi bi-arrow-repeat me-1"></i> Buat QR Baru</button></div>');
+        var $qrInfo = $('<div class="qr-info"><div class="section-bar">STATUS PAIRING</div><div class="side-row"><span>Status QR</span><strong id="qrStatusText">Menunggu</strong></div><div class="side-row"><span>Nomor WhatsApp</span><strong id="qrAccountNumber">-</strong></div><p class="help-text mt-2">Buka WhatsApp → Perangkat tertaut → Tautkan perangkat, kemudian pindai QR di sebelah kiri.</p><button type="button" id="btnRefreshGatewayQR" class="btn-coral w-100 mt-2"><i class="bi bi-qr-code-scan me-1"></i> Ambil QR Gateway</button><button type="button" id="getQr" class="btn-outline-soft w-100 mt-2"><i class="bi bi-eye me-1"></i> Ambil QR</button><button type="button" id="newQr" class="btn-coral w-100 mt-2"><i class="bi bi-arrow-repeat me-1"></i> Buat QR Baru</button></div>');
         $qrInfo.append($waPanel);
 
         var $panelPairing = $('<section id="panelPairing" class="tab-panel" role="tabpanel"><section class="panel-section"><div class="section-bar">B. PENGATURAN PAIRING WHATSAPP</div><div class="panel-content"><div class="pairing-fields"><div class="field-row"><label>Status koneksi WhatsApp:</label><div class="readonly-field" id="pairingState">Menunggu...</div></div><div class="field-row"><label>Status QR pairing:</label><div class="readonly-field" id="pairingQrState">Belum tersedia</div></div><div class="field-row"><label>QR terakhir dibuat:</label><div class="readonly-field" id="lastQrShort">-</div></div><div class="field-row"><label>Nama akun tertaut:</label><div class="readonly-field" id="pairingAccount">Belum terhubung</div></div></div></div></section><section class="panel-section"><div class="section-bar">QR CODE WHATSAPP</div><div class="panel-content"><div class="qr-layout" id="qrLayout"></div><p class="help-text">Restart mempertahankan sesi tersimpan. Logout &amp; Ganti Nomor menghapus sesi lama sehingga QR baru perlu dipindai.</p></div></section><section class="panel-section"><div class="section-bar">TINDAKAN</div><div class="panel-content"><div class="action-row"><div class="action-cell"><div class="action-title">Restart Koneksi WhatsApp:</div><p class="help-text">Inisialisasi ulang client tanpa menghapus sesi tersimpan.</p><button type="button" id="restart" class="btn-green w-100"><i class="bi bi-arrow-clockwise me-1"></i> Restart WhatsApp</button></div><div class="action-cell"><div class="action-title">Logout &amp; Ganti Nomor:</div><p class="help-text">Hapus sesi saat ini, kemudian scan QR dengan nomor pengganti.</p><button type="button" id="switch" class="btn-red w-100"><i class="bi bi-box-arrow-right me-1"></i> Logout &amp; Ganti Nomor</button></div></div></div></section></section>');
@@ -582,11 +629,11 @@ $(document).ready(function () {
         else $('#stateDot').addClass('warn');
 
         if (ready) {
-            $('#qrImage').hide();
+            $('#gatewayQrPanelImage').hide();
             $('#qrPlaceholder').show().text('WhatsApp sudah terhubung dan siap digunakan.');
         } else if (status.qrAvailable) {
             $('#qrPlaceholder').hide();
-            if (!$('#qrImage').attr('src')) loadGatewayQr();
+            if (!$('#gatewayQrPanelImage').attr('src')) loadGatewayQr();
         }
 
         var $events = $('#diagnosticEvents').empty();
@@ -627,12 +674,12 @@ $(document).ready(function () {
         if (!adminToken) return;
         adminRequest('GET', '/admin/api/qr').done(function (result) {
             if (!result || !result.qr) return;
-            $('#qrImage').attr('src', result.qr).show();
-            $('#qrFallback, #qrPlaceholder').hide();
+            $('#gatewayQrPanelImage').attr('src', result.qr).show();
+            $('#qrPlaceholder').hide();
             $('#qrStatus, #pairingQrState, #qrStatusText').text('QR tersedia');
             $('#lastQr, #lastQrShort').text(formatGatewayDate(result.lastQrAt));
         }).fail(function (xhr) {
-            $('#qrImage').hide();
+            $('#gatewayQrPanelImage').hide().removeAttr('src');
             $('#qrPlaceholder').show().text(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'QR belum tersedia. Klik Buat QR Baru.');
         });
     }
@@ -829,20 +876,28 @@ $(document).ready(function () {
 
     document.getElementById('btnScanWA').addEventListener('click', function (e) {
         e.preventDefault();
-        var qrUrl      = 'http://192.168.0.93:8049/service_wa_with_venom/qr_code.png';
-        var qrImage    = document.getElementById('qrImage');
+        activateDashboardTab('panelPairing');
+
+        /* Keep the original legacy QR modal action intact. */
+        var qrUrl = 'http://192.168.0.93:8049/service_wa_with_venom/qr_code.png';
+        var qrImage = document.getElementById('qrImage');
         var qrFallback = document.getElementById('qrFallback');
 
-        qrImage.style.display    = 'block';
-        qrFallback.style.display = 'none';
-        qrImage.src = qrUrl + '?t=' + Date.now();
+        if (qrImage && qrFallback) {
+            qrImage.style.display = 'block';
+            qrFallback.style.display = 'none';
+            qrImage.src = qrUrl + '?t=' + Date.now();
+            qrImage.onerror = function () {
+                qrImage.style.display = 'none';
+                qrFallback.style.display = 'block';
+            };
+        }
 
-        qrImage.onerror = function () {
-            qrImage.style.display    = 'none';
-            qrFallback.style.display = 'block';
-        };
+        if ($('#qrModal').length) $('#qrModal').modal('show');
+    });
 
-        $('#qrModal').modal('show');
+    $('#btnRefreshGatewayQR, #getQr').on('click', function () {
+        loadGatewayQr();
     });
 
     $('#qrModal').on('shown.bs.modal', function () {
@@ -913,7 +968,7 @@ $(document).ready(function () {
             if (!result.isConfirmed) return;
             adminRequest('POST', '/admin/api/logout-account', { confirm: 'LOGOUT' }).done(function (response) {
                 Swal.fire('Sesi dihapus', response.message || 'Pindai QR untuk nomor baru.', 'success');
-                $('#qrImage').hide().removeAttr('src');
+                $('#gatewayQrPanelImage').hide().removeAttr('src');
                 $('#qrPlaceholder').show().text('Scan QR dengan nomor WhatsApp pengganti.');
                 refreshGatewayDashboard();
             }).fail(function (xhr) {
