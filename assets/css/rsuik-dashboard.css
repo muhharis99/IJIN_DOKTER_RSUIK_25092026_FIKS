@@ -60,3 +60,61 @@ body.kontrol-page .container .form-label{color:#444;font-size:11px;font-weight:7
 @media(max-width:680px){.app-shell{width:100%;padding:0 7px;border:0}.navbar{min-height:58px;padding:8px}.navbar-brand{font-size:14px}.navbar-brand .brand-icon{width:32px;height:32px;flex-basis:32px;font-size:15px}.navbar .navbar-collapse{flex-basis:100%;padding-top:8px}.navbar .navbar-nav{align-items:stretch!important}.btn-scan{width:100%}.page-wrapper{padding:10px 4px 14px}.workspace-layout{grid-template-columns:1fr;gap:10px}.dashboard-sidebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.sidebar-block{margin:0}.sidebar-block:last-child{grid-column:1/-1}.main-panel{min-width:0}.card-body-modern{padding:10px}.filter-panel{padding:9px}.table-wrapper>.p-3{padding:7px!important}.modal-dialog{margin:10px}body.kontrol-page .navbar,body.kontrol-page .container,body.kontrol-page footer{width:100%}body.kontrol-page .navbar{border-right:0;border-left:0}body.kontrol-page .container{min-height:calc(100vh - 145px);margin-top:0;padding:12px;border:0}body.kontrol-page .container form:before{margin:-20px -20px 14px}}
 @media(max-width:420px){.dashboard-sidebar{grid-template-columns:1fr}.sidebar-block:last-child{grid-column:auto}.info-banner{padding:8px;font-size:10px}.summary-number{font-size:24px}body.kontrol-page .container form:before{margin:-16px -16px 12px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* The secondary control page imports this theme through assets/css/master.css. */
+body:not(.rsuik-dashboard-page) {
+    min-height: 100vh;
+    margin: 0;
+    border-top: 3px solid var(--rs-green);
+    background: #f7f7f7;
+    color: #333;
+    font: 12px/1.45 var(--rs-font);
+}
+body:not(.rsuik-dashboard-page) > .navbar {
+    width: min(1320px, calc(100% - 36px));
+    margin: 0 auto;
+    padding: 10px 14px;
+    border-right: 1px solid #d8d8d8;
+    border-left: 1px solid #d8d8d8;
+}
+body:not(.rsuik-dashboard-page) > .container {
+    width: min(1280px, calc(100% - 36px));
+    max-width: none;
+    min-height: calc(100vh - 165px);
+    margin: 14px auto 0;
+    padding: 18px;
+    border-right: 1px solid #d8d8d8;
+    border-left: 1px solid #d8d8d8;
+    background: #fff;
+}
+body:not(.rsuik-dashboard-page) > .container form {
+    border: 1px solid #dedede !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    box-shadow: none;
+}
+body:not(.rsuik-dashboard-page) > .container form::before {
+    display: block;
+    margin: -24px -24px 16px;
+    padding: 7px 9px;
+    background: var(--rs-green);
+    color: #fff;
+    content: "RINGKASAN NOTIFIKASI KONTROL PASIEN";
+    font-size: 12px;
+    font-weight: 700;
+}
+body:not(.rsuik-dashboard-page) > .container .form-label { color: #444; font-size: 11px; font-weight: 700; }
+body:not(.rsuik-dashboard-page) > .container .form-control { min-height: 30px; border: 1px solid #c8c8c8; border-radius: 0; font-size: 12px; }
+body:not(.rsuik-dashboard-page) > .container textarea.form-control { min-height: 140px; }
+body:not(.rsuik-dashboard-page) > footer {
+    width: min(1320px, calc(100% - 36px));
+    margin: 0 auto;
+}
+@media (max-width: 680px) {
+    body:not(.rsuik-dashboard-page) > .navbar,
+    body:not(.rsuik-dashboard-page) > .container,
+    body:not(.rsuik-dashboard-page) > footer { width: 100%; }
+    body:not(.rsuik-dashboard-page) > .navbar { border-right: 0; border-left: 0; }
+    body:not(.rsuik-dashboard-page) > .container { min-height: calc(100vh - 145px); margin-top: 0; padding: 12px; border: 0; }
+    body:not(.rsuik-dashboard-page) > .container form::before { margin: -20px -20px 14px; }
+}
