@@ -10,14 +10,14 @@ $(document).ready(function () {
             var dataThemeLink = document.createElement('link');
             dataThemeLink.id = 'rsuik-dashboard-styles';
             dataThemeLink.rel = 'stylesheet';
-            dataThemeLink.href = './assets/css/rsuik-dashboard.css?v=20261204-tabs2';
+            dataThemeLink.href = './assets/css/rsuik-dashboard.css?v=20261204-sendmenu1';
             document.head.appendChild(dataThemeLink);
         }
         if (!document.getElementById('gateway-dashboard-styles')) {
             var gatewayThemeLink = document.createElement('link');
             gatewayThemeLink.id = 'gateway-dashboard-styles';
             gatewayThemeLink.rel = 'stylesheet';
-            gatewayThemeLink.href = './assets/css/gateway-dashboard.css?v=20261204-tabs2';
+            gatewayThemeLink.href = './assets/css/gateway-dashboard.css?v=20261204-sendmenu1';
             document.head.appendChild(gatewayThemeLink);
         }
 
