@@ -1,0 +1,6 @@
+.env
+.env.*
+!.env.example
+.wwebjs_auth/
+qr_code.png
+node_modules/
