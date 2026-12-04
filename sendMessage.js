@@ -90,7 +90,7 @@ async function sendMessage(recipients, eventKey = null) {
       try {
         const response = await cloudApi.sendTemplateMessage(number, message);
         try {
-          await policyStore.recordOutbound(number, message, 1, null, eventKey, {
+          await policyStore.recordOutbound(number, message, 6, null, eventKey, {
             providerMessageId: response.messageId,
             recordIds
           });

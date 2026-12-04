@@ -132,6 +132,8 @@ while ($row = mysqli_fetch_assoc($dataResult)) {
         $badge = "<span class='badge-status sent'><i class='bi bi-check-circle-fill'></i> Terkirim</span>";
     } elseif ($row['status'] == 6) {
         $badge = "<span class='badge-status unknown'><i class='bi bi-cloud-arrow-up'></i> Diterima Meta</span>";
+    } elseif ($row['status'] == 6) {
+        $badge = "<span class='badge-status unknown'><i class='bi bi-cloud-arrow-up'></i> Diterima Meta</span>";
     } elseif ($row['status'] == 2) {
         $badge = "<span class='badge-status failed'><i class='bi bi-x-circle-fill'></i> Gagal</span>";
     } elseif ($row['status'] == 3) {

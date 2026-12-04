@@ -307,7 +307,7 @@ function createPolicyStore(pool) {
 
     const dailyRows = await query(pool,
       `SELECT COUNT(*) AS total FROM wa_send_log
-        WHERE no_hp = ? AND status = 1
+        WHERE no_hp = ? AND status IN (1, 6)
           AND created_at >= CURDATE()
           AND created_at < DATE_ADD(CURDATE(), INTERVAL 1 DAY)`,
       [noHp]);
@@ -325,7 +325,7 @@ function createPolicyStore(pool) {
     const recordIds = meta && Array.isArray(meta.recordIds)
       ? JSON.stringify(meta.recordIds.map(Number).filter(id => Number.isSafeInteger(id) && id > 0))
       : null;
-    const providerStatus = Number(status) === 1 ? 'accepted' : 'failed';
+    const providerStatus = Number(status) === 6 ? 'accepted' : (Number(status) === 1 ? 'sent' : 'failed');
 
     const result = await query(pool,
       `INSERT INTO wa_send_log
@@ -334,7 +334,7 @@ function createPolicyStore(pool) {
       [noHp, hash, eventKey ? String(eventKey).slice(0, 128) : null, Number(status),
        reason ? String(reason).slice(0, 160) : null, providerMessageId, providerStatus, recordIds]);
 
-    if (Number(status) === 1) {
+    if (Number(status) === 1 || Number(status) === 6) {
       await query(pool,
         `INSERT INTO wa_contact_consent (no_hp, last_outbound_at)
          VALUES (?, NOW())

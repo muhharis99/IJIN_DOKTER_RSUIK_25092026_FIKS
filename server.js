@@ -71,8 +71,7 @@ function updateStatusForRecipient(recordIds, number, status, allowUpdateExisting
   const sql = `UPDATE batal_praktek_detil_wa
                   SET status = ?
                 WHERE id IN (${placeholders})
-                  AND no_hp = ?
-                  AND no_hp = ?${statusCondition}`;
+                  AND no_hp = ?                  AND no_hp = ?${statusCondition}`;
   return new Promise((resolve, reject) => {
     db.query(sql, [Number(status), ...ids, localNumber(number)], (err, result) => {
       if (err) return reject(err);
