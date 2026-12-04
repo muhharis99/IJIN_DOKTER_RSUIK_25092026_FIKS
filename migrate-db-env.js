@@ -19,8 +19,9 @@ var currentEnv = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
 
 var existingPassword = currentEnv.match(/^\s*WA_DB_PASSWORD\s*=\s*(.*)\s*$/m);
 var existingValue = existingPassword ? String(existingPassword[1]).trim() : '';
-var isPlaceholder = !existingValue ||
-  /^["']?(REPLACE_WITH|CHANGE_ME|YOUR_PASSWORD)/i.test(existingValue);
+var normalizedExistingValue = existingValue.replace(/^(['"])(.*)\\1$/, '$2').trim();
+var isPlaceholder = !normalizedExistingValue ||
+  /^(REPLACE_WITH|CHANGE_ME|YOUR_PASSWORD)/i.test(normalizedExistingValue);
 
 if (existingPassword && !isPlaceholder) {
   console.log('WA_DB_PASSWORD sudah terisi pada .env; tidak ada perubahan.');
