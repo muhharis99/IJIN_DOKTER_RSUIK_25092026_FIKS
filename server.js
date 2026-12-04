@@ -192,23 +192,35 @@ app.post('/send', async (req, res) => {
 // Admin dashboard APIs share this server and its existing port 3000.
 require('./adminApi')(app, { db: db });
 
-(async () => {
-  try {
-    await policy.ensureSchema();
+// Start the HTTP API independently of database initialization.
+// This keeps /status and QR pairing available even while MariaDB is being repaired.
+if (!process.env.WA_DB_PASSWORD) {
+  console.warn('⚠️ WA_DB_PASSWORD belum diatur. Jalankan "node migrate-db-env.js" atau isi .env.');
+  console.warn('⚠️ API/QR tetap aktif, tetapi health, riwayat, dan pengiriman membutuhkan database.');
+}
 
-    app.listen(
-      port,
-      '0.0.0.0',
-      () => {
-        console.log('='.repeat(60));
-        console.log('🚀 WhatsApp Gateway Server');
-        console.log(`📡 http://192.168.0.93:${port}`);
-        console.log('🛡️ Policy guard: ENABLED');
-        console.log('='.repeat(60));
-      }
-    );
-  } catch (err) {
-    console.error('❌ Gateway gagal start:', err.message);
-    process.exitCode = 1;
-  }
-})();
+const httpServer = app.listen(port, '0.0.0.0', () => {
+  console.log('='.repeat(60));
+  console.log('🚀 WhatsApp Gateway Server');
+  console.log(`📡 API aktif pada port ${port}`);
+  console.log(`🗄️ Database: ${process.env.WA_DB_HOST || '192.168.0.33'}:${process.env.WA_DB_PORT || 3306}/${process.env.WA_DB_NAME || 'rsiklaten'}`);
+  console.log('🔐 Password database: ' + (process.env.WA_DB_PASSWORD ? 'TERKONFIGURASI' : 'BELUM DIATUR'));
+  console.log('🛡️ Policy guard: ENABLED');
+  console.log('='.repeat(60));
+});
+
+httpServer.on('error', (error) => {
+  console.error('❌ HTTP Gateway gagal listen:', error.message);
+  process.exitCode = 1;
+});
+
+// Prepare/upgrade policy tables in the background. A DB error must not stop
+// the HTTP server because status and QR endpoints do not require MariaDB.
+policy.ensureSchema()
+  .then(() => {
+    console.log('✅ Database dan tabel policy siap digunakan.');
+  })
+  .catch((error) => {
+    console.error('⚠️ Database belum siap:', error.message);
+    console.error('⚠️ Pastikan .env berisi WA_DB_PASSWORD yang benar, lalu restart Node.js.');
+  });
