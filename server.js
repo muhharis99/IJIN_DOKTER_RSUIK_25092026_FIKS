@@ -17,7 +17,7 @@ const {
 } = require('./policy');
 
 const app = express();
-const port = 3000;
+const port = Number(process.env.WA_GATEWAY_PORT || 9002);
 
 app.use(cors({ origin: '*' }));
 
@@ -189,7 +189,7 @@ app.post('/send', async (req, res) => {
   }
 });
 
-// Admin dashboard APIs share this server and its existing port 3000.
+// Admin dashboard APIs share this server on WA_GATEWAY_PORT (default 9002).
 require('./adminApi')(app, { db: db });
 
 // Start the HTTP API independently of database initialization.
