@@ -1,48 +1,47 @@
-# Dashboard WhatsApp Gateway Izin Dokter
+# Dashboard IJIN DOKTER RSUIK — Meta WhatsApp Cloud API
 
-Dashboard ini menggunakan tampilan navigasi enam menu seperti LAB Gateway, tetapi **tidak menggunakan halaman login atau akun LAB/EDP**. Ketika halaman dibuka, dashboard langsung tampil dan seluruh tab dapat diakses.
+The original doctor-notification form, patient-control module, history table, filters and statistics are retained. The WhatsApp transport is being hardened to use the official Meta WhatsApp Business Platform Cloud API; local QR pairing is not used by Cloud API.
 
-## Modul
+## Runtime
 
-- **Data Gateway**: status WhatsApp, nomor/nama akun, platform, port dan health check.
-- **Pengaturan Pairing WhatsApp**: QR pairing, permintaan QR, restart koneksi, serta logout/ganti nomor.
-- **Diagnostik Gateway**: status/error terakhir dan jejak event koneksi.
-- **Integrasi Dokter**: dokumentasi endpoint `POST /send`, format payload, uji coba API, serta tautan modul kontrol pasien.
-- **Kirim Notifikasi**: menu tersendiri untuk form asli Kirim Notifikasi ke Pasien, termasuk nomor penerima, isi pesan, Edit Pesan, pemeriksaan persetujuan, dan Kirim Sekarang.
-- **Riwayat Pengiriman**: modul asli DataTables, filter dan sumber data `ajax_riwayat.php`.
+- Node.js 18.17 or newer (Node.js 20 is recommended).
+- Node API port remains 9002.
+- MariaDB/MySQL must be reachable using private environment configuration.
+- Deploy behind HTTPS and a firewall/reverse proxy.
 
-Port Node.js tetap **9002**. Endpoint `POST /send` tetap menggunakan parameter `numbers`, `message`, dan `event_key`.
+## Environment configuration
 
-## Konfigurasi dan pembaruan
+1. Copy .env.example to a private .env on the server. Never commit it.
+2. Set WA_DB_HOST, WA_DB_PORT, WA_DB_USER, WA_DB_PASSWORD and WA_DB_NAME.
+3. Set separate credentials for GATEWAY_LAB_USERNAME / GATEWAY_LAB_PASSWORD and GATEWAY_EDP_USERNAME / GATEWAY_EDP_PASSWORD. LAB receives limited permissions; EDP receives full access.
+4. Set GATEWAY_ALLOWED_ORIGINS to the exact origin that serves the PHP page, such as https://gateway.example.org. Node API remains on port 9002.
+5. Set TRUST_PROXY=true only when requests reach Node through a trusted HTTPS reverse proxy. Set GATEWAY_ALLOW_INSECURE_HTTP=true only for an isolated trusted LAN without TLS.
+6. Do not use the old migrate-db-env.js helper. It was removed because retrieving old passwords from Git history is unsafe. Set a newly rotated database password in .env.
 
-1. Tarik perubahan branch `main`.
-2. Jalankan satu kali `node migrate-db-env.js` untuk memindahkan konfigurasi password DB lama ke `.env` lokal. Jika sudah memiliki password baru, isi `WA_DB_PASSWORD` secara manual di `.env` dan script tidak akan menimpanya.
-3. Pastikan `WA_DB_HOST`, `WA_DB_PORT`, `WA_DB_USER`, `WA_DB_PASSWORD`, dan `WA_DB_NAME` sesuai konfigurasi MariaDB.
-4. Jalankan `node server.js`. API port **9002** tetap aktif untuk status dan QR meskipun MariaDB sedang down; riwayat, health check, dan pengiriman baru normal setelah DB tersambung.
-5. Browser otomatis memakai hostname yang sama dengan halaman PHP. Contoh: `http://localhost/...` akan memanggil API `http://localhost:9002`.
+## Meta WhatsApp Business Platform setup
 
-Tidak diperlukan akun LAB/EDP, bearer token, atau login dashboard.
+1. Create/configure the Meta app and WhatsApp Business Account.
+2. Register or migrate the official business phone number in Meta Business Manager. Cloud API does not use the old QR pairing screen.
+3. Configure a suitable message template in WhatsApp Manager. Wait for Meta approval and use the exact approved template name and language in .env.
+4. Configure WA_CLOUD_PHONE_NUMBER_ID, WA_CLOUD_ACCESS_TOKEN, WA_CLOUD_TEMPLATE_NAME, WA_CLOUD_TEMPLATE_LANGUAGE, WA_META_APP_SECRET and a random WA_WEBHOOK_VERIFY_TOKEN.
+5. Expose https://YOUR-PUBLIC-HOST/webhook/whatsapp over HTTPS and route it to Node port 9002. Subscribe to the WhatsApp messages webhook field.
+6. The app verifies the Meta webhook challenge and X-Hub-Signature-256. Do not disable this validation.
+7. Publish a real HTTPS privacy policy and provide a real customer support contact. Present the opt-in notice and require DAFTAR followed by SETUJU before service updates are eligible. Honor STOP immediately.
 
-## Catatan keamanan penting
+## Install and start
 
-Dashboard dan API administratif pada port 9002 sekarang **tidak memakai autentikasi**. Semua perangkat yang dapat menjangkau port tersebut dapat melihat QR, meminta restart WhatsApp, melepas sesi/ganti nomor, membuka diagnostik, dan memakai fitur uji kirim.
+~~~bash
+npm install
+npm run check
+npm start
+~~~
 
-Karena itu:
-- Batasi akses port 9002 hanya untuk jaringan internal dan perangkat yang dipercaya melalui firewall/router.
-- Jangan meneruskan port 9002 ke internet publik.
-- Jangan membuka dashboard melalui Wi-Fi tamu atau jaringan yang tidak dipercaya.
+The API does not start sending while Cloud API configuration is missing. This is deliberate fail-closed behaviour.
 
-## Operasional
+## Important deployment actions
 
-- Jangan commit `.env`, folder `.wwebjs_auth`, atau file QR.
-- **Logout & Ganti Nomor** menghapus sesi LocalAuth yang aktif sehingga QR baru harus dipindai.
-- **Restart WhatsApp** mempertahankan sesi LocalAuth yang tersimpan.
-- Form Kirim Notifikasi dipindahkan utuh ke tab tersendiri tanpa mengganti ID field atau handler pengiriman. Modul PHP, query SQL, filter, tabel database, dan halaman `index_kontrol.php` tetap dipertahankan.
-
-
-## Diagnosis cepat
-
-- `GET http://localhost:9002/status` harus mengembalikan JSON status WhatsApp.
-- `GET http://localhost:9002/admin/api/health` memeriksa koneksi MariaDB.
-- QR pairing di dashboard diambil dari `GET /admin/api/qr` pada port 9002; tidak lagi bergantung pada service QR lama port 8049.
-- Bila terminal menyebut `using password: NO`, jalankan `node migrate-db-env.js` atau isi `WA_DB_PASSWORD` pada `.env`, lalu restart server.
+- Rotate exposed database credentials and use a dedicated least-privilege account.
+- Unlink/revoke exposed WhatsApp Web sessions.
+- Remove old .env, QR and browser-session files from web-accessible directories.
+- Git history and forks may still contain old secrets/session blobs; rotate credentials and consider a repository history purge after backing up the repository.
+- Do not send diagnoses, test results, medical record numbers or patient-identifying health information over WhatsApp.

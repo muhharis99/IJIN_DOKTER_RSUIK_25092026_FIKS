@@ -1,24 +1,21 @@
 <?php
 
 header('Content-Type: application/json; charset=utf-8');
-
-$hostname = "192.168.0.33";
-$username = "admin";
-$password = "admin3dp";
-$database = "rsiklaten";
-
-$koneksi = mysqli_connect($hostname, $username, $password, $database);
-
-if (mysqli_connect_errno()) {
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+require_once __DIR__ . '/php/bootstrap.php';
+rsuik_require_admin(true);
+try {
+    $koneksi = rsuik_db_connect();
+} catch (Throwable $error) {
+    http_response_code(503);
     echo json_encode([
         "draw" => 1, "recordsTotal" => 0,
         "recordsFiltered" => 0, "data" => [],
-        "error" => mysqli_connect_error()
+        "error" => "Database tidak tersedia. Periksa konfigurasi server."
     ]);
     exit();
 }
-
-mysqli_set_charset($koneksi, 'utf8');
+$database = (string)rsuik_env('WA_DB_NAME', 'rsiklaten');
 
 $draw   = isset($_POST['draw'])   ? (int)$_POST['draw']   : 1;
 $start  = isset($_POST['start'])  ? (int)$_POST['start']  : 0;
@@ -133,6 +130,8 @@ $rows = [];
 while ($row = mysqli_fetch_assoc($dataResult)) {
     if ($row['status'] == 1) {
         $badge = "<span class='badge-status sent'><i class='bi bi-check-circle-fill'></i> Terkirim</span>";
+    } elseif ($row['status'] == 6) {
+        $badge = "<span class='badge-status unknown'><i class='bi bi-cloud-arrow-up'></i> Diterima Meta</span>";
     } elseif ($row['status'] == 2) {
         $badge = "<span class='badge-status failed'><i class='bi bi-x-circle-fill'></i> Gagal</span>";
     } elseif ($row['status'] == 3) {
@@ -173,6 +172,7 @@ while ($row = mysqli_fetch_assoc($dataResult)) {
 $summary = [
     "total" => 0,
     "sent" => 0,
+    "accepted" => 0,
     "failed" => 0,
     "blocked" => 0,
     "optout" => 0,
@@ -183,6 +183,7 @@ $summary = [
 $summarySql = "SELECT
     COUNT(*) AS total,
     COALESCE(SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END), 0) AS sent,
+    COALESCE(SUM(CASE WHEN status = 6 THEN 1 ELSE 0 END), 0) AS accepted,
     COALESCE(SUM(CASE WHEN status = 2 THEN 1 ELSE 0 END), 0) AS failed,
     COALESCE(SUM(CASE WHEN status = 3 THEN 1 ELSE 0 END), 0) AS blocked,
     COALESCE(SUM(CASE WHEN status = 4 THEN 1 ELSE 0 END), 0) AS optout,

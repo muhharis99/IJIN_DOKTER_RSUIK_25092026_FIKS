@@ -1,14 +1,22 @@
 {
+  "name": "rsuik-ijin-dokter-whatsapp-gateway",
+  "version": "2.0.0",
+  "private": true,
+  "description": "RSUIK doctor-practice notification gateway using the official Meta WhatsApp Business Platform Cloud API",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check sendMessage.js && node --check whatsappCloudApi.js && node --check adminSecurity.js && node --check adminAccess.js && node --check adminApi.js && node --check policy.js && node --check loadEnv.js",
+    "test": "node --test test/*.test.js",
+    "check:php": "php -l php/bootstrap.php && php -l index.php && php -l ajax_riwayat.php && php -l index_kontrol.php && php -l tes1.php"
+  },
+  "engines": {
+    "node": ">=18.17.0"
+  },
   "dependencies": {
     "body-parser": "^1.20.2",
     "cors": "^2.8.5",
-    "express": "^4.18.2",
-    "mysql": "^2.18.1",
-    "puppeteer": "^24.1.1",
-    "qrcode": "^1.5.3",
-    "qrcode-terminal": "^0.12.0",
-    "sharp": "^0.33.4",
-    "venom-bot": "^5.3.0",
-    "whatsapp-web.js": "github:Adi1231234/whatsapp-web.js#85443fa4c8f86111457590dd06564c3efe0f6d1d"
+    "express": "^4.21.2",
+    "mysql": "^2.18.1"
   }
 }

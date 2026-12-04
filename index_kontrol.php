@@ -1,13 +1,12 @@
 <?php
-$host = '192.168.0.33';
-$user = 'admin';
-$password = 'admin3dp';
-$database = 'rme';
-
-$conn = mysqli_connect($host, $user, $password, $database);
-
-if (!$conn) {
-    die("Koneksi gagal: " . mysqli_connect_error());
+require_once __DIR__ . '/php/bootstrap.php';
+rsuik_require_admin();
+rsuik_require_role(['EDP']);
+try {
+    $conn = rsuik_db_connect((string)rsuik_env('WA_DB_RME_NAME', 'rme'));
+} catch (Throwable $error) {
+    http_response_code(503);
+    exit('Database kontrol pasien tidak tersedia. Periksa konfigurasi server.');
 }
 
 // Tanggal hari ini
@@ -60,19 +59,15 @@ mysqli_close($conn);
         <div class="collapse navbar-collapse" id="navbarNav">
             <ul class="navbar-nav ml-auto">
                 <li class="nav-item ">
-                    <a class="nav-link" href="http://192.168.0.93/service_wa_with_venom">IJIN DOKTER</a>
+                    <a class="nav-link" href="./index.php">IJIN DOKTER</a>
                 </li>
                 <li class="nav-item active">
-                    <a class="nav-link" href="http://192.168.0.93/service_wa_with_venom/index_kontrol.php">KONTROL PASIEN</a>
+                    <a class="nav-link" href="./index_kontrol.php">KONTROL PASIEN</a>
                 </li>
                 <li class="nav-item">
                     &nbsp;&nbsp;&nbsp;&nbsp;
                 </li>
-                <li class="nav-item">
-                    <a class="nav-link btn btn-warning text-dark" href="https://wa.me/62895376257021?text=Service%20WA%20perlu%20direstart%20(PENDAFTARAN)"  target="_blank">
-                        Klik disini jika WhatsApp terkendala
-                    </a>
-                </li>
+                <li class="nav-item"><span class="nav-link">Meta Cloud API</span></li>
             </ul>
         </div>
     </nav>
@@ -108,7 +103,7 @@ mysqli_close($conn);
 
     <footer class="bg-dark text-white text-center py-3 mt-4" style="background-color: #28a745 !important;">
         <div class="container">
-            <p>&copy; <?php echo date("Y"); ?> Developed by <a href="https://wa.me/62895376257021" class="sidebar-link" target="_blank">Muhammad Haris Chaidir</a></p>
+            <p>&copy; <?php echo date("Y"); ?> Developed by Muhammad Haris Chaidir</p>
         </div>
     </footer>
     

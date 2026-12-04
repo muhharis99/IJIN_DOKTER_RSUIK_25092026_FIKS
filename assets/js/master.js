@@ -72,27 +72,22 @@ $(document).ready(function () {
         var $oldModal = $oldShell.find('#qrModal').first();
         /* Keep the connection-status panel and move it into the new Pairing tab. */
         var $waPanel = $oldModal.find('#waConnectionPanel').detach();
+        // Remove the QR/session controls inherited from the old browser-session UI.
+        $waPanel.find('#qrImage, #qrFallback, #getQr, #newQr, #restart, #switch').remove();
         if ($oldModal.length) $oldModal.remove();
         $oldShell.remove();
 
         var $shell = $('<div class="app-shell dashboard-mode"></div>');
-        var $sidebar = $('<aside class="sidebar"><section class="sidebar-block"><div class="section-bar">UNIT / GATEWAY</div><div class="section-body"><label class="field-label">Gateway aktif:</label><div class="readonly-field mb-2"><i class="bi bi-hospital"></i> Notifikasi Praktik Dokter RSUIK</div><div class="side-row"><span>Alamat server</span><strong id="serverAddress">-</strong></div><div class="side-row"><span>Port gateway</span><strong>9002</strong></div><button type="button" id="refreshSide" class="btn-coral mt-2"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button></div></section><section class="sidebar-block"><div class="section-bar">LIST STATUS GATEWAY</div><div class="section-body p-0"><table class="status-table"><tbody><tr><td><span class="status-square ready"></span> READY — Siap mengirim</td></tr><tr><td><span class="status-square qr"></span> QR — Menunggu pairing</td></tr><tr><td><span class="status-square warn"></span> STARTING — Inisialisasi</td></tr><tr><td><span class="status-square bad"></span> ERROR / DISCONNECTED</td></tr></tbody></table><div class="px-2 py-1"><div class="side-row"><span>Status aktual</span><strong id="sideState">Memeriksa...</strong></div><div class="side-row"><span>Health check</span><strong id="sideHealth">-</strong></div></div></div></section><section class="sidebar-block"><div class="section-bar">AKUN WHATSAPP</div><div class="section-body"><div class="side-row"><span>Nomor</span><strong id="sideNumber">Belum terhubung</strong></div><div class="side-row"><span>Nama akun</span><strong id="sideName">-</strong></div><div class="side-row"><span>Platform</span><strong id="sidePlatform">-</strong></div></div></section></aside>');
+        var $sidebar = $('<aside class="sidebar"><section class="sidebar-block"><div class="section-bar">UNIT / GATEWAY</div><div class="section-body"><label class="field-label">Gateway aktif:</label><div class="readonly-field mb-2"><i class="bi bi-hospital"></i> Notifikasi Praktik Dokter RSUIK</div><div class="side-row"><span>Alamat server</span><strong id="serverAddress">-</strong></div><div class="side-row"><span>Port gateway</span><strong>9002</strong></div><button type="button" id="refreshSide" class="btn-coral mt-2"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button></div></section><section class="sidebar-block"><div class="section-bar">STATUS CLOUD API</div><div class="section-body p-0"><table class="status-table"><tbody><tr><td><span class="status-square ready"></span> READY — Siap mengirim</td></tr><tr><td><span class="status-square qr"></span> SETUP — Kredensial/template</td></tr><tr><td><span class="status-square warn"></span> STARTING — Inisialisasi</td></tr><tr><td><span class="status-square bad"></span> ERROR / DISCONNECTED</td></tr></tbody></table><div class="px-2 py-1"><div class="side-row"><span>Status aktual</span><strong id="sideState">Memeriksa...</strong></div><div class="side-row"><span>Health check</span><strong id="sideHealth">-</strong></div></div></div></section><section class="sidebar-block"><div class="section-bar">META CLOUD API</div><div class="section-body"><div class="side-row"><span>Nomor</span><strong id="sideNumber">Belum terhubung</strong></div><div class="side-row"><span>Nama akun</span><strong id="sideName">-</strong></div><div class="side-row"><span>Platform</span><strong id="sidePlatform">-</strong></div></div></section></aside>');
 
-        var $panelData = $('<section id="panelData" class="tab-panel active" role="tabpanel"><section class="panel-section"><div class="section-bar">DATA GATEWAY</div><div class="panel-content"><div class="data-fields"><div><div class="field-row"><label>Status WhatsApp:</label><div class="readonly-field accent"><span id="stateDot" class="status-square"></span><strong id="stateValue">STARTING</strong></div></div><div class="field-row"><label>Nomor Akun:</label><div class="readonly-field" id="accountNumber">-</div></div><div class="field-row"><label>Nama Akun:</label><div class="readonly-field" id="accountName">Belum terhubung</div></div><div class="field-row"><label>Port Gateway:</label><div class="readonly-field accent">9002</div></div></div><div><div class="field-row"><label>Health Check:</label><div class="readonly-field accent" id="healthValue">Memeriksa...</div></div><div class="field-row"><label>QR Pairing:</label><div class="readonly-field" id="qrStatus">Menunggu</div></div><div class="field-row"><label>Platform:</label><div class="readonly-field" id="platformValue">-</div></div><div class="field-row"><label>Terhubung sejak:</label><div class="readonly-field" id="connectedAt">-</div></div></div></div><div class="help-text text-end" id="stateHint">Memeriksa koneksi WhatsApp...</div></div></section></section>');
+        var $panelData = $('<section id="panelData" class="tab-panel active" role="tabpanel"><section class="panel-section"><div class="section-bar">DATA GATEWAY</div><div class="panel-content"><div class="data-fields"><div><div class="field-row"><label>Status WhatsApp:</label><div class="readonly-field accent"><span id="stateDot" class="status-square"></span><strong id="stateValue">STARTING</strong></div></div><div class="field-row"><label>Nomor Akun:</label><div class="readonly-field" id="accountNumber">-</div></div><div class="field-row"><label>Nama Akun:</label><div class="readonly-field" id="accountName">Belum terhubung</div></div><div class="field-row"><label>Port Gateway:</label><div class="readonly-field accent">9002</div></div></div><div><div class="field-row"><label>Health Check:</label><div class="readonly-field accent" id="healthValue">Memeriksa...</div></div><div class="field-row"><label>Meta API:</label><div class="readonly-field" id="qrStatus">Menunggu</div></div><div class="field-row"><label>Platform:</label><div class="readonly-field" id="platformValue">-</div></div><div class="field-row"><label>Terhubung sejak:</label><div class="readonly-field" id="connectedAt">-</div></div></div></div><div class="help-text text-end" id="stateHint">Memeriksa koneksi WhatsApp...</div></div></section></section>');
 
-        var $qrFrame = $('<div class="qr-frame" id="qrFrame"></div>');
-        var $qrPanelImage = $('<img id="gatewayQrPanelImage" alt="QR pairing WhatsApp Gateway" style="max-width:235px;display:none;margin:0 auto;">');
-        var $qrPlaceholder = $('<div id="qrPlaceholder" class="qr-placeholder"><i class="bi bi-qr-code" style="display:block;font-size:42px;margin-bottom:8px;"></i>QR belum tersedia. Klik Ambil QR atau Buat QR Baru untuk memulai pairing.</div>');
-        $qrFrame.append($qrPanelImage).append($qrPlaceholder);
         if (!$waPanel.length) $waPanel = $('<div id="waConnectionPanel" class="wa-status-panel"></div>');
 
-        var $qrInfo = $('<div class="qr-info"><div class="section-bar">STATUS PAIRING</div><div class="side-row"><span>Status QR</span><strong id="qrStatusText">Menunggu</strong></div><div class="side-row"><span>Nomor WhatsApp</span><strong id="qrAccountNumber">-</strong></div><p class="help-text mt-2">Buka WhatsApp → Perangkat tertaut → Tautkan perangkat, kemudian pindai QR di sebelah kiri.</p><button type="button" id="getQr" class="btn-outline-soft w-100 mt-2"><i class="bi bi-eye me-1"></i> Ambil QR</button><button type="button" id="newQr" class="btn-coral w-100 mt-2"><i class="bi bi-arrow-repeat me-1"></i> Buat QR Baru</button></div>');
-        $qrInfo.append($waPanel);
+        var $panelPairing = $('<section id="panelPairing" class="tab-panel" role="tabpanel"><section class="panel-section"><div class="section-bar">KONFIGURASI WHATSAPP BUSINESS PLATFORM</div><div class="panel-content"><div class="pairing-fields"><div class="field-row"><label>Transport:</label><div class="readonly-field">Meta WhatsApp Business Platform Cloud API</div></div><div class="field-row"><label>Status konfigurasi:</label><div class="readonly-field" id="pairingState">Memeriksa konfigurasi...</div></div><div class="field-row"><label>Template pesan:</label><div class="readonly-field" id="pairingQrState">Dikelola di WhatsApp Manager</div></div><div class="field-row"><label>Nomor bisnis:</label><div class="readonly-field" id="pairingAccount">Dikelola di Meta Business Manager</div></div><div class="field-row"><label>Webhook:</label><div class="readonly-field" id="webhookEndpoint">/webhook/whatsapp</div></div></div><div class="info-note mt-3">Cloud API resmi tidak menggunakan QR pairing lokal. Nomor bisnis, token, dan template dikelola melalui Meta Business Manager dan WhatsApp Manager. Pengiriman tetap terkunci sampai konfigurasi resmi serta persetujuan opt-in penerima tersedia.</div><div id="waConnectionMount" class="mt-3"></div></div></section></section>');
+        $panelPairing.find('#waConnectionMount').append($waPanel);
 
-        var $panelPairing = $('<section id="panelPairing" class="tab-panel" role="tabpanel"><section class="panel-section"><div class="section-bar">B. PENGATURAN PAIRING WHATSAPP</div><div class="panel-content"><div class="pairing-fields"><div class="field-row"><label>Status koneksi WhatsApp:</label><div class="readonly-field" id="pairingState">Menunggu...</div></div><div class="field-row"><label>Status QR pairing:</label><div class="readonly-field" id="pairingQrState">Belum tersedia</div></div><div class="field-row"><label>QR terakhir dibuat:</label><div class="readonly-field" id="lastQrShort">-</div></div><div class="field-row"><label>Nama akun tertaut:</label><div class="readonly-field" id="pairingAccount">Belum terhubung</div></div></div></div></section><section class="panel-section"><div class="section-bar">QR CODE WHATSAPP</div><div class="panel-content"><div class="qr-layout" id="qrLayout"></div><p class="help-text">Restart mempertahankan sesi tersimpan. Logout &amp; Ganti Nomor menghapus sesi lama sehingga QR baru perlu dipindai.</p></div></section><section class="panel-section"><div class="section-bar">TINDAKAN</div><div class="panel-content"><div class="action-row"><div class="action-cell"><div class="action-title">Restart Koneksi WhatsApp:</div><p class="help-text">Inisialisasi ulang client tanpa menghapus sesi tersimpan.</p><button type="button" id="restart" class="btn-green w-100"><i class="bi bi-arrow-clockwise me-1"></i> Restart WhatsApp</button></div><div class="action-cell"><div class="action-title">Logout &amp; Ganti Nomor:</div><p class="help-text">Hapus sesi saat ini, kemudian scan QR dengan nomor pengganti.</p><button type="button" id="switch" class="btn-red w-100"><i class="bi bi-box-arrow-right me-1"></i> Logout &amp; Ganti Nomor</button></div></div></div></section></section>');
-        $panelPairing.find('#qrLayout').append($qrFrame).append($qrInfo);
-
-        var $panelDiagnostic = $('<section id="panelDiagnostic" class="tab-panel" role="tabpanel"><section class="panel-section"><div class="section-bar">MASALAH / ERROR GATEWAY</div><div class="panel-content"><div class="error-field"><strong id="lastError">Tidak ada error.</strong></div><div class="help-text mt-2">Informasi berasal dari status runtime WhatsApp Gateway. Periksa log Node.js bila terjadi gangguan.</div></div></section><section class="panel-section"><div class="section-bar">DIAGNOSTIK KONEKSI</div><div class="panel-content"><div class="diagnostic-grid"><div class="field-row"><label>QR terakhir:</label><div class="readonly-field" id="lastQr">-</div></div><div class="field-row"><label>Terhubung sejak:</label><div class="readonly-field" id="diagnosticConnectedAt">-</div></div><div class="field-row"><label>Alasan terputus:</label><div class="readonly-field" id="disconnectReason">-</div></div><div class="field-row"><label>Health check:</label><div class="readonly-field" id="diagnosticHealth">-</div></div></div><button type="button" id="refreshDiagnostic" class="btn-coral mt-2"><i class="bi bi-arrow-clockwise me-1"></i> Refresh Diagnostik</button><div class="section-bar mt-3">RIWAYAT EVENT KONEKSI</div><ul id="diagnosticEvents" class="diagnostic-events"><li>Menunggu event dari gateway...</li></ul></div></section></section>');
+        var $panelDiagnostic = $('<section id="panelDiagnostic" class="tab-panel" role="tabpanel"><section class="panel-section"><div class="section-bar">MASALAH / ERROR GATEWAY</div><div class="panel-content"><div class="error-field"><strong id="lastError">Tidak ada error.</strong></div><div class="help-text mt-2">Informasi berasal dari status runtime WhatsApp Gateway. Periksa log Node.js bila terjadi gangguan.</div></div></section><section class="panel-section"><div class="section-bar">DIAGNOSTIK KONEKSI</div><div class="panel-content"><div class="diagnostic-grid"><div class="field-row"><label>Status template:</label><div class="readonly-field" id="lastQr">-</div></div><div class="field-row"><label>Terhubung sejak:</label><div class="readonly-field" id="diagnosticConnectedAt">-</div></div><div class="field-row"><label>Alasan terputus:</label><div class="readonly-field" id="disconnectReason">-</div></div><div class="field-row"><label>Health check:</label><div class="readonly-field" id="diagnosticHealth">-</div></div></div><button type="button" id="refreshDiagnostic" class="btn-coral mt-2"><i class="bi bi-arrow-clockwise me-1"></i> Refresh Diagnostik</button><div class="section-bar mt-3">RIWAYAT EVENT KONEKSI</div><ul id="diagnosticEvents" class="diagnostic-events"><li>Menunggu event dari gateway...</li></ul></div></section></section>');
 
         /* The original patient-notification card now has its own menu.
            Keep its original form nodes and IDs intact so existing handlers continue working. */
@@ -105,13 +100,13 @@ $(document).ready(function () {
         }
 
         var $panelIntegration = $('<section id="panelIntegration" class="tab-panel" role="tabpanel"></section>');
-        $panelIntegration.append($('<section class="panel-section"><div class="section-bar">INTEGRASI NOTIFIKASI PRAKTIK DOKTER</div><div class="panel-content"><div class="field-row mb-2"><label>Endpoint pengiriman:</label><div class="readonly-field" id="sendEndpoint">-</div></div><div class="field-row mb-2"><label>Metode:</label><div class="readonly-field">POST · application/json</div></div><div class="field-row mb-2"><label>Parameter:</label><div class="readonly-field">numbers, message, event_key</div></div><div class="integration-code" id="sendPayloadExample">{\\n  "numbers": "081234567890",\\n  "message": "Pengumuman perubahan jadwal praktik dokter",\\n  "event_key": "kunci-event"\\n}</div><div class="d-flex flex-wrap gap-2 mt-2"><button type="button" id="copyEndpoint" class="btn-coral"><i class="bi bi-clipboard me-1"></i> Salin Endpoint</button><button type="button" id="copyPayload" class="btn-outline-soft"><i class="bi bi-clipboard-check me-1"></i> Salin Payload</button><a href="index_kontrol.php" class="btn-coral"><i class="bi bi-calendar-check me-1"></i> Modul Kontrol Pasien</a></div><div class="info-note mt-2">Pengiriman notifikasi pasien tersedia pada menu Kirim Notifikasi. Integrasi ini menyediakan dokumentasi endpoint dan uji koneksi API.</div></div></section><section class="panel-section"><div class="section-bar">UJI COBA KIRIM WHATSAPP</div><div class="panel-content"><form id="testSendForm"><div class="field-row"><label for="testSendNumber">Nomor WhatsApp Tujuan:</label><input id="testSendNumber" class="form-control" type="text" placeholder="Contoh: 081234567890" required></div><div class="field-row"><label for="testSendMessage">Pesan Teks:</label><textarea id="testSendMessage" class="form-control" rows="3" placeholder="Tulis pesan uji coba..." required></textarea></div><div class="d-flex justify-content-end mt-2"><button type="submit" class="btn-coral"><i class="bi bi-send me-1"></i> Kirim Uji Coba</button></div></form><p class="help-text">Fitur uji coba tersedia langsung dari dashboard.</p></div></section>'));
+        $panelIntegration.append($('<section class="panel-section"><div class="section-bar">INTEGRASI NOTIFIKASI PRAKTIK DOKTER</div><div class="panel-content"><div class="field-row mb-2"><label>Endpoint pengiriman:</label><div class="readonly-field" id="sendEndpoint">-</div></div><div class="field-row mb-2"><label>Metode:</label><div class="readonly-field">POST · application/json</div></div><div class="field-row mb-2"><label>Parameter:</label><div class="readonly-field">numbers, message, event_key</div></div><div class="integration-code" id="sendPayloadExample">{\\n  "numbers": "081234567890",\\n  "message": "Pengumuman perubahan jadwal praktik dokter",\\n  "event_key": "kunci-event"\\n}</div><div class="d-flex flex-wrap gap-2 mt-2"><button type="button" id="copyEndpoint" class="btn-coral"><i class="bi bi-clipboard me-1"></i> Salin Endpoint</button><button type="button" id="copyPayload" class="btn-outline-soft"><i class="bi bi-clipboard-check me-1"></i> Salin Payload</button><a href="index_kontrol.php" class="btn-coral"><i class="bi bi-calendar-check me-1"></i> Modul Kontrol Pasien</a></div><div class="info-note mt-2">Pengiriman memakai Meta Cloud API resmi; setiap penerima wajib memiliki opt-in dan pesan yang dimulai bisnis harus memakai template disetujui.</div></div></section><section class="panel-section"><div class="section-bar">UJI COBA KIRIM MELALUI CLOUD API</div><div class="panel-content"><form id="testSendForm"><div class="field-row"><label for="testSendNumber">Nomor WhatsApp Tujuan:</label><input id="testSendNumber" class="form-control" type="text" placeholder="Contoh: 081234567890" required></div><div class="field-row"><label for="testSendMessage">Pesan Teks:</label><textarea id="testSendMessage" class="form-control" rows="3" placeholder="Tulis pesan uji coba..." required></textarea></div><div class="d-flex justify-content-end mt-2"><button type="submit" class="btn-coral"><i class="bi bi-send me-1"></i> Kirim Uji Coba</button></div></form><p class="help-text">Uji coba tetap memerlukan opt-in penerima dan template Meta yang telah disetujui.</p></div></section>'));
 
         var $panelHistory = $('<section id="panelHistory" class="tab-panel" role="tabpanel"><section class="panel-section"><div class="section-bar">RIWAYAT PENGIRIMAN NOTIFIKASI PRAKTIK DOKTER</div><div class="panel-content"><div class="history-toolbar"><div><strong>Aktivitas Pengiriman Notifikasi</strong><p class="help-text mb-0">Sumber data dan filter menggunakan riwayat database asli IJIN DOKTER.</p></div><button type="button" id="refreshHistory" class="btn-coral"><i class="bi bi-arrow-clockwise me-1"></i> Refresh Riwayat</button></div><div id="historySummary" class="history-summary">Memuat ringkasan riwayat...</div></div></section></section>');
         if ($filterPanel.length) $panelHistory.find('.panel-content').append($filterPanel);
         if ($tableWrapper.length) $panelHistory.find('.panel-content').append($tableWrapper);
 
-        var $tabs = $('<div class="tabs" id="gatewayTabs" role="tablist" aria-label="Menu gateway"><button type="button" class="tab-button active" data-panel="panelData" role="tab" aria-selected="true">Data Gateway</button><button type="button" class="tab-button" data-panel="panelPairing" role="tab" aria-selected="false">Pengaturan Pairing WhatsApp</button><button type="button" class="tab-button" data-panel="panelDiagnostic" data-permission="diagnostics" role="tab" aria-selected="false">Diagnostik Gateway</button><button type="button" class="tab-button" data-panel="panelIntegration" data-permission="integration" role="tab" aria-selected="false">Integrasi Dokter</button><button type="button" class="tab-button" data-panel="panelSend" role="tab" aria-selected="false"><i class="bi bi-send-fill me-1"></i> Kirim Notifikasi</button><button type="button" class="tab-button" data-panel="panelHistory" role="tab" aria-selected="false">Riwayat Pengiriman</button></div>');
+        var $tabs = $('<div class="tabs" id="gatewayTabs" role="tablist" aria-label="Menu gateway"><button type="button" class="tab-button active" data-panel="panelData" role="tab" aria-selected="true">Data Gateway</button><button type="button" class="tab-button" data-panel="panelPairing" role="tab" aria-selected="false">Konfigurasi Meta Cloud API</button><button type="button" class="tab-button" data-panel="panelDiagnostic" data-permission="diagnostics" role="tab" aria-selected="false">Diagnostik Gateway</button><button type="button" class="tab-button" data-panel="panelIntegration" data-permission="integration" role="tab" aria-selected="false">Integrasi Dokter</button><button type="button" class="tab-button" data-panel="panelSend" role="tab" aria-selected="false"><i class="bi bi-send-fill me-1"></i> Kirim Notifikasi</button><button type="button" class="tab-button" data-panel="panelHistory" role="tab" aria-selected="false">Riwayat Pengiriman</button></div>');
         var $sidebar = $('<aside class="sidebar"></aside>').append(
             $('<section class="sidebar-block"><div class="section-bar">UNIT / GATEWAY</div><div class="section-body"><label class="field-label">Gateway aktif:</label><div class="readonly-field mb-2"><i class="bi bi-hospital"></i> Notifikasi Praktik Dokter RSUIK</div><div class="side-row"><span>Alamat server</span><strong id="serverAddress">-</strong></div><div class="side-row"><span>Port gateway</span><strong>9002</strong></div><button type="button" id="refreshSide" class="btn-coral mt-2"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button></div></section>'),
             $('<section class="sidebar-block"><div class="section-bar">LIST STATUS GATEWAY</div><div class="section-body p-0"><table class="status-table"><tbody><tr><td><span class="status-square ready"></span> READY — Siap mengirim</td></tr><tr><td><span class="status-square qr"></span> QR — Menunggu pairing</td></tr><tr><td><span class="status-square warn"></span> STARTING — Inisialisasi</td></tr><tr><td><span class="status-square bad"></span> ERROR / DISCONNECTED</td></tr></tbody></table><div class="px-2 py-1"><div class="side-row"><span>Status aktual</span><strong id="sideState">Memeriksa...</strong></div><div class="side-row"><span>Health check</span><strong id="sideHealth">-</strong></div></div></div></section>'),
@@ -119,7 +114,7 @@ $(document).ready(function () {
         );
         var $main = $('<main class="main-panel"></main>').append($tabs, $panelData, $panelPairing, $panelDiagnostic, $panelIntegration, $panelSend, $panelHistory);
         var $workspace = $('<div class="workspace"></div>').append($sidebar, $main);
-        var $header = $('<header class="topbar"><h1 class="page-title" id="pageTitle">WhatsApp Gateway Izin Dokter</h1><div class="welcome" id="headerWelcome">Akses Langsung</div></header>');
+        var $header = $('<header class="topbar"><h1 class="page-title" id="pageTitle">WhatsApp Gateway Izin Dokter</h1><div class="welcome" id="headerWelcome">Memverifikasi akun...</div></header>');
         var $footer = $('<footer class="dashboard-footer"><span>Copyright © ' + new Date().getFullYear() + ' · Tim IT RSU Islam Klaten</span><span>WhatsApp Gateway Izin Dokter · Node.js · Port 9002</span></footer>');
         var $dashboard = $('<section id="dashboardArea"></section>').append($header, $('<div class="content-wrap"></div>').append($workspace), $footer);
         $shell.append($dashboard);
@@ -146,6 +141,7 @@ $(document).ready(function () {
             $('#historySummary').text(
                 'Total: ' + (summary.total || 0) +
                 ' | Terkirim: ' + (summary.sent || 0) +
+                ' | Diterima Meta: ' + (summary.accepted || 0) +
                 ' | Gagal: ' + (summary.failed || 0) +
                 ' | Ditahan: ' + (summary.blocked || 0) +
                 ' | Opt-out: ' + (summary.optout || 0) +
@@ -384,17 +380,27 @@ $(document).ready(function () {
                 type:        'POST',
                 contentType: 'application/json',
                 data:        JSON.stringify({
-                    numbers: numbers,
+                    // The server builds a separate message per phone number from trusted DB rows.
                     message: message,
-                    event_key: eventKey
+                    event_key: eventKey,
+                    record_ids: (function () {
+                        try { return JSON.parse($('#recordIds').val() || '[]'); }
+                        catch (_) { return []; }
+                    })()
                 }),
+                beforeSend: function (xhr) {
+                    xhr.setRequestHeader('Authorization', getGatewayAuthorizationHeader());
+                },
                 timeout:     600000,
                 success: function (sendResult) {
                     Swal.close();
                     if (sendResult.success) {
                         var berhasil = sendResult.data
                             ? sendResult.data.filter(function (r) { return r.status === 1; }).length
-                            : totalNumbers;
+                            : 0;
+                        var diterimaMeta = sendResult.data
+                            ? sendResult.data.filter(function (r) { return r.status === 6; }).length
+                            : 0;
                         var gagal = sendResult.data
                             ? sendResult.data.filter(function (r) { return r.status === 2; }).length
                             : 0;
@@ -411,7 +417,8 @@ $(document).ready(function () {
                         Swal.fire({
                             icon:  gagal > 0 ? 'warning' : (berhasil > 0 ? 'success' : 'info'),
                             title: 'Proses Selesai',
-                            html:  '<p>✅ Berhasil: <strong>' + berhasil + '</strong> nomor</p>' +
+                            html:  '<p>✅ Terkirim: <strong>' + berhasil + '</strong> nomor</p>' +
+                                   (diterimaMeta > 0 ? '<p>☁️ Diterima Meta, menunggu status: <strong>' + diterimaMeta + '</strong> nomor</p>' : '') +
                                    (gagal > 0 ? '<p>❌ Gagal: <strong>' + gagal + '</strong> nomor</p>' : '') +
                                    (ditahan > 0 ? '<p>🛡️ Ditahan: <strong>' + ditahan + '</strong> nomor</p>' : '') +
                                    (optout > 0 ? '<p>🚫 Opt-out: <strong>' + optout + '</strong> nomor</p>' : '') +
@@ -452,7 +459,7 @@ $(document).ready(function () {
 
     $('#editMessage').on('click', function () {
         Swal.fire({
-            title: 'Edit Pesan?',
+            title: 'Edit Pengantar Pesan?',
             text:  'Anda akan mengubah isi pesan sebelum dikirim.',
             icon:  'question',
             showCancelButton:  true,
@@ -482,6 +489,51 @@ $(document).ready(function () {
     var dashboardStatusTimer = null;
     var dashboardRequestBusy = false;
 
+    var gatewayAuthorizationHeader = null;
+
+    function getGatewayAuthorizationHeader() {
+        if (!gatewayAuthorizationHeader) throw new Error('Sesi autentikasi gateway belum dibuat.');
+        return gatewayAuthorizationHeader;
+    }
+
+    function requestGatewayCredentials() {
+        return Swal.fire({
+            title: 'Masuk ke WhatsApp Gateway',
+            html: '<input id="gateway-login-user" class="swal2-input" autocomplete="username" placeholder="Username">' +
+                  '<input id="gateway-login-password" class="swal2-input" type="password" autocomplete="current-password" placeholder="Password">',
+            focusConfirm: false,
+            showCancelButton: true,
+            confirmButtonText: 'Masuk',
+            cancelButtonText: 'Batal',
+            allowOutsideClick: false,
+            preConfirm: function () {
+                var username = String(document.getElementById('gateway-login-user').value || '').trim();
+                var password = String(document.getElementById('gateway-login-password').value || '');
+                if (!username || !password) {
+                    Swal.showValidationMessage('Username dan password wajib diisi.');
+                    return false;
+                }
+                return { username: username, password: password };
+            }
+        }).then(function (result) {
+            if (!result.isConfirmed || !result.value) return;
+            gatewayAuthorizationHeader = 'Basic ' + window.btoa(unescape(encodeURIComponent(
+                result.value.username + ':' + result.value.password
+            )));
+            adminRequest('GET', '/admin/api/session').done(function (session) {
+                if (session && session.success) openDashboard(session);
+            }).fail(function () {
+                gatewayAuthorizationHeader = null;
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Autentikasi Ditolak',
+                    text: 'Akun tidak valid atau gateway belum dikonfigurasi. Periksa kredensial LAB/EDP pada .env.',
+                    confirmButtonColor: '#0d6e4f'
+                }).then(requestGatewayCredentials);
+            });
+        });
+    }
+
     function adminRequest(method, path, data) {
         var options = {
             url: adminApiBase + path,
@@ -489,7 +541,10 @@ $(document).ready(function () {
             dataType: 'json',
             cache: false,
             timeout: 15000,
-            headers: {}
+            headers: {},
+            beforeSend: function (xhr) {
+                xhr.setRequestHeader('Authorization', getGatewayAuthorizationHeader());
+            }
         };
         if (data !== undefined) {
             options.contentType = 'application/json';
@@ -520,7 +575,7 @@ $(document).ready(function () {
         $('.main-panel .tab-panel').removeClass('active').attr('hidden', true);
         $('#' + panelId).addClass('active').removeAttr('hidden');
 
-        if (panelId === 'panelPairing') loadGatewayQr();
+        if (panelId === 'panelPairing') refreshGatewayDashboard();
         if (panelId === 'panelHistory' && !tableInitialized) initDataTable();
         if (panelId === 'panelHistory' && tableInitialized && table) table.ajax.reload(null, false);
         if (panelId === 'panelDiagnostic') refreshGatewayDashboard();
@@ -558,24 +613,25 @@ $(document).ready(function () {
         var label = status.label || status.state || phase.toUpperCase();
         var ready = status.ready === true || phase === 'ready' || phase === 'connected';
         var account = status.account || {};
-        var number = account.number ? '+' + String(account.number) : '-';
-        var name = account.name || '-';
-        var platform = account.platform || status.webVersion || '-';
-        var stateLabel = ready ? 'READY' : (status.state || phase.toUpperCase());
+        var number = account.number ? '+' + String(account.number) : 'Dikelola di Meta';
+        var name = account.name || 'Meta Business';
+        var platform = status.transport || account.platform || 'Meta WhatsApp Business Platform Cloud API';
+        var stateLabel = ready ? 'CLOUD API READY' : (phase === 'configuration_required' ? 'CONFIGURATION REQUIRED' : (status.state || phase.toUpperCase()));
 
         $('#sideState, #stateValue').text(stateLabel);
         $('#accountNumber, #sideNumber').text(number);
         $('#accountName, #sideName').text(name);
         $('#platformValue, #sidePlatform').text(platform);
         $('#connectedAt, #diagnosticConnectedAt').text(formatGatewayDate(status.connectedAt));
-        $('#qrStatus, #pairingQrState, #qrStatusText').text(status.qrAvailable ? 'QR tersedia' : (ready ? 'WhatsApp terhubung' : 'Menunggu'));
+        $('#qrStatus, #pairingQrState').text(ready ? 'Template & Cloud API terkonfigurasi' : 'Konfigurasi Meta diperlukan');
         $('#pairingState').text(label);
         $('#pairingAccount').text(name);
         $('#qrAccountNumber').text(number);
-        $('#lastQr, #lastQrShort').text(formatGatewayDate(status.lastQrAt));
+        $('#lastQr, #lastQrShort').text('Tidak menggunakan QR');
         $('#disconnectReason').text(valueOrDash(status.lastDisconnectReason));
         $('#lastError').text(valueOrDash(status.lastError || (phase === 'error' ? label : 'Tidak ada error.')));
-        $('#stateHint').text(ready ? 'WhatsApp siap mengirim notifikasi praktik dokter.' : label);
+        $('#stateHint').text(ready ? 'Cloud API siap menerima permintaan sesuai template dan persetujuan opt-in.' : label);
+        $('#webhookEndpoint').text(window.location.origin + '/webhook/whatsapp');
 
         var phaseUi = {
             ready: ['SIAP DIGUNAKAN', 'ready', 'bi-check-circle-fill text-success'],
@@ -585,7 +641,8 @@ $(document).ready(function () {
             syncing: ['SINKRONISASI', 'syncing', 'bi-arrow-repeat text-warning'],
             disconnected: ['TERPUTUS', 'disconnected', 'bi-wifi-off text-danger'],
             error: ['ERROR', 'error', 'bi-exclamation-triangle-fill text-danger'],
-            starting: ['MEMULAI', 'starting', 'bi-hourglass-split text-muted']
+            starting: ['MEMULAI', 'starting', 'bi-hourglass-split text-muted'],
+            configuration_required: ['KONFIGURASI DIPERLUKAN', 'starting', 'bi-gear-fill text-warning']
         };
         var phaseView = phaseUi[phase] || phaseUi.starting;
         $('#waStatusBadge').text(phaseView[0]).attr('class', 'wa-status-badge ' + phaseView[1]);
@@ -618,14 +675,6 @@ $(document).ready(function () {
         else if (status.qrAvailable || phase.indexOf('qr') >= 0) $('#stateDot').addClass('qr');
         else if (phase === 'error' || phase === 'disconnected') $('#stateDot').addClass('bad');
         else $('#stateDot').addClass('warn');
-
-        if (ready) {
-            $('#gatewayQrPanelImage').hide();
-            $('#qrPlaceholder').show().text('WhatsApp sudah terhubung dan siap digunakan.');
-        } else if (status.qrAvailable) {
-            $('#qrPlaceholder').hide();
-            if (!$('#gatewayQrPanelImage').attr('src')) loadGatewayQr();
-        }
 
         var $events = $('#diagnosticEvents').empty();
         var events = Array.isArray(status.events) ? status.events : [];
@@ -665,17 +714,12 @@ $(document).ready(function () {
     }
 
     function loadGatewayQr() {
-        adminRequest('GET', '/admin/api/qr').done(function (result) {
-            if (!result || !result.qr) return;
-            $('#gatewayQrPanelImage').attr('src', result.qr).show();
-            $('#qrPlaceholder').hide();
-            $('#qrStatus, #pairingQrState, #qrStatusText').text('QR tersedia');
-            $('#lastQr, #lastQrShort').text(formatGatewayDate(result.lastQrAt));
-        }).fail(function (xhr) {
-            $('#gatewayQrPanelImage').hide().removeAttr('src');
-            $('#qrPlaceholder').show().text(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'QR belum tersedia. Klik Buat QR Baru.');
-        });
+        // Meta Cloud API uses a registered business phone number; there is no local QR pairing.
+        $('#qrPlaceholder').text('Cloud API tidak menggunakan QR pairing lokal. Kelola nomor melalui Meta Business Manager.');
+        $('#gatewayQrPanelImage').hide().removeAttr('src');
+        return $.Deferred().resolve().promise();
     }
+
 
     $('#gatewayTabs').on('click', '.tab-button', function () {
         activateDashboardTab($(this).attr('data-panel'));
@@ -699,7 +743,8 @@ $(document).ready(function () {
         var phaseUi = {
             starting:      { badge: 'MEMULAI', className: 'starting', icon: 'bi-hourglass-split text-muted' },
             connecting:    { badge: 'MENGHUBUNGKAN', className: 'loading', icon: 'bi-arrow-repeat text-primary' },
-            qr_required:   { badge: 'MENUNGGU SCAN QR', className: 'warning', icon: 'bi-qr-code-scan text-warning' },
+            qr_required:   { badge: 'MENUNGGU KONFIGURASI META', className: 'warning', icon: 'bi-cloud text-warning' },
+            configuration_required: { badge: 'KONFIGURASI META DIPERLUKAN', className: 'warning', icon: 'bi-cloud-exclamation text-warning' },
             loading:       { badge: 'MEMUAT', className: 'loading', icon: 'bi-arrow-repeat text-primary' },
             authenticated: { badge: 'AUTENTIKASI', className: 'syncing', icon: 'bi-shield-check text-warning' },
             syncing:       { badge: 'SINKRONISASI', className: 'syncing', icon: 'bi-arrow-repeat text-warning' },
@@ -795,7 +840,10 @@ $(document).ready(function () {
             method: 'GET',
             dataType: 'json',
             cache: false,
-            timeout: 5000
+            timeout: 5000,
+            beforeSend: function (xhr) {
+                xhr.setRequestHeader('Authorization', getGatewayAuthorizationHeader());
+            }
         }).done(function (status) {
             if (status && status.success) {
                 renderWhatsAppConnectionStatus(status);
@@ -836,8 +884,7 @@ $(document).ready(function () {
         }
     }
 
-    /* Same as the LAB reference: one action to fetch the current QR,
-       and one distinct action to ask the gateway to generate a new QR. */
+    /* QR pairing is not part of Meta WhatsApp Business Cloud API. */
     $('#getQr').on('click', function () {
         loadGatewayQr();
     });
@@ -966,20 +1013,8 @@ $(document).ready(function () {
 
     $('#sendEndpoint').text(adminApiBase + '/send');
 
-    /* No-login mode: open the complete dashboard immediately. */
-    openDashboard({
-        username: 'Akses Langsung',
-        role: 'EDP',
-        permissions: {
-            dataGateway: true,
-            pairing: true,
-            history: true,
-            historyDelete: true,
-            diagnostics: true,
-            integration: true,
-            testSend: true
-        }
-    });
+    /* Require a role-scoped LAB/EDP credential before exposing dashboard modules. */
+    requestGatewayCredentials();
 
     var btn = document.getElementById('backToTop');
     if (btn) {

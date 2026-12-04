@@ -1,20 +1,18 @@
 <?php
 
-$host     = '192.168.0.33';
-$user     = 'admin';
-$password = 'admin3dp';
-$database = 'rsiklaten';
-
-$conn = mysqli_connect($host, $user, $password, $database);
-if (!$conn) {
-    die("Koneksi gagal: " . mysqli_connect_error());
+require_once __DIR__ . '/php/bootstrap.php';
+rsuik_require_admin();
+try {
+    $conn = rsuik_db_connect();
+} catch (Throwable $error) {
+    http_response_code(503);
+    exit('Database belum dapat diakses. Periksa konfigurasi server.');
 }
-mysqli_set_charset($conn, 'utf8');
 
 $query = "
     SELECT id, no_hp, pesan
-    FROM rsiklaten.batal_praktek_detil_wa
-    WHERE (status IS NULL OR status = '')
+    FROM batal_praktek_detil_wa
+    WHERE (status IS NULL OR status = '' OR status IN (2, 3))
       AND no_hp IS NOT NULL AND no_hp != ''
     ORDER BY id ASC
     LIMIT 5000";
@@ -30,7 +28,10 @@ if ($result && mysqli_num_rows($result) > 0) {
         $hp = trim($row['no_hp']);
         if ($hp === '') continue;
 
-        $data[$row['pesan']][] = $hp;
+        $data[$hp][] = [
+            'id' => (int)$row['id'],
+            'pesan' => trim((string)$row['pesan'])
+        ];
 
         $allNumbers[$hp] = true;
         $pendingIds[] = (int)$row['id'];
@@ -49,28 +50,9 @@ $eventKey = hash('sha256', $eventKeySource);
 
 mysqli_close($conn);
 
-$pesanLines = '';
-$index = 1;
-foreach ($data as $pesan => $nums) {
-    $p = $pesan;
-    $p = str_replace("Assalamu'alaikum. ", '', $p);
-    $p = str_replace("Mohon ma'af atas ketidaknyamanannya. Mks (RSI KLATEN)", '', $p);
-    $p = str_replace("Mohon maaf atas ketidaknyamanannya. Mks (RSI KLATEN)", '', $p);
-    $p = str_replace("Kami beritahukan bahwa praktek ", '', $p);
-    $p = str_replace("Kami beritahukan bahwa ", '', $p);
-    $pesanLines .= $index . ". " . trim($p) . "\n\n";
-    $index++;
-}
-
 $pesanFull = "📢 *Pengumuman RSU Islam Klaten*\n\n"
            . "Assalâmu'alaikum wr wb\n\n"
-           . "#SahabatSehatRSIKlaten Kami beritahukan perubahan jam praktik sebagai berikut :\n\n"
-           . $pesanLines
-           . "Mohon ma'af atas ketidaknyamanannya. Terimakasih 😊🙏🏻\n\n"
-           . "Wassalamu'alaikum wr wb\n"
-           . "—\n\n"
-           . "*RSU Islam Klaten*\n"
-           . "_Ramah, Amanah, Profesional, Islami_ (RAPI)";
+           . "Kami menyampaikan informasi perubahan jadwal praktik dokter yang relevan untuk Anda:";
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -455,6 +437,7 @@ $pesanFull = "📢 *Pengumuman RSU Islam Klaten*\n\n"
         <div class="card-body-modern">
             <form id="whatsappForm">
                 <input type="hidden" id="eventKey" value="<?php echo htmlspecialchars($eventKey, ENT_QUOTES, 'UTF-8'); ?>">
+                <input type="hidden" id="recordIds" value="<?php echo htmlspecialchars(json_encode($pendingIds), ENT_QUOTES, 'UTF-8'); ?>">
                 <?php if (!empty($data)): ?>
 
                 <div class="mb-3">
@@ -473,14 +456,15 @@ $pesanFull = "📢 *Pengumuman RSU Islam Klaten*\n\n"
 
                 <div class="mb-3">
                     <label class="form-label-modern">
-                        <i class="bi bi-chat-text"></i> &nbsp;Isi Pesan
+                        <i class="bi bi-chat-text"></i> &nbsp;Pengantar Pesan
                     </label>
                     <textarea id="message" name="message" class="form-control-modern" rows="10" readonly><?php echo htmlspecialchars($pesanFull); ?></textarea>
+                    <small class="text-muted">Rincian perubahan jadwal akan ditambahkan secara terpisah hanya untuk nomor penerima yang bersangkutan. Data penerima lain tidak disertakan.</small>
                 </div>
 
                 <div class="mb-3 d-flex" style="gap:.6rem;">
                     <button type="button" id="editMessage" class="btn-modern secondary" style="width:auto; flex:1;">
-                        <i class="bi bi-pencil-square"></i> Edit Pesan
+                        <i class="bi bi-pencil-square"></i> Edit Pengantar
                     </button>
                     <button type="button" id="cancelEdit" class="btn-modern secondary" style="display:none; width:auto; flex:1;">
                         <i class="bi bi-x-circle"></i> Batalkan Edit
@@ -657,7 +641,7 @@ $pesanFull = "📢 *Pengumuman RSU Islam Klaten*\n\n"
 <script src="https://cdn.datatables.net/1.10.24/js/dataTables.bootstrap4.min.js"></script>
 <script src="https://cdn.datatables.net/responsive/2.2.9/js/dataTables.responsive.min.js" defer></script>
 <script src="https://cdn.datatables.net/responsive/2.2.9/js/responsive.bootstrap4.min.js" defer></script>
-<script src="./assets/js/master.js?v=20261012-connection-status" defer></script>
+<script src="./assets/js/master.js?v=20261204-security-cloud-api-1" defer></script>
 
 </body>
 </html>

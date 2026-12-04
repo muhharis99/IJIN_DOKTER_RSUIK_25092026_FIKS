@@ -1,30 +1,18 @@
+'use strict';
+
 const crypto = require('crypto');
 
-const OPT_IN_WORDS = new Set([
-  'daftar',
-  'optin',
-  'opt-in',
-  'subscribe',
-  'berlangganan'
-]);
-
-const OPT_OUT_WORDS = new Set([
-  'stop',
-  'berhenti',
-  'unsubscribe',
-  'optout',
-  'opt-out',
-  'jangan kirim',
-  'jangan kirim lagi'
-]);
+const START_WORDS = new Set(['daftar', 'start', 'mulai', 'optin', 'opt-in']);
+const ACCEPT_WORDS = new Set(['setuju', 'ya', 'saya setuju', 'setuju menerima']);
+const OPT_OUT_WORDS = new Set(['stop', 'berhenti', 'unsubscribe', 'optout', 'opt-out', 'jangan kirim', 'jangan kirim lagi']);
 
 function normalizeNumber(number) {
-  const n = String(number || '').replace(/\D/g, '');
-  if (!n) return null;
-  if (n.startsWith('0')) return '62' + n.slice(1);
-  if (n.startsWith('8')) return '62' + n;
-  if (n.startsWith('62')) return n;
-  return n;
+  const digits = String(number || '').replace(/\D/g, '');
+  if (!digits) return null;
+  if (digits.startsWith('0')) return '62' + digits.slice(1);
+  if (digits.startsWith('8')) return '62' + digits;
+  if (digits.startsWith('62')) return digits;
+  return digits;
 }
 
 function maskNumber(number) {
@@ -32,22 +20,39 @@ function maskNumber(number) {
   return n.length > 4 ? '****' + n.slice(-4) : '****';
 }
 
-function cleanBody(text) {
-  return String(text || '').trim().toLowerCase().replace(/\s+/g, ' ');
+function cleanBody(value) {
+  return String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 function query(pool, sql, params = []) {
   return new Promise((resolve, reject) => {
-    pool.query(sql, params, (err, rows) => {
-      if (err) return reject(err);
+    pool.query(sql, params, (error, rows) => {
+      if (error) return reject(error);
       resolve(rows);
     });
   });
 }
 
+async function hasColumn(pool, table, column) {
+  const rows = await query(pool,
+    `SELECT COUNT(*) AS total FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+    [table, column]);
+  return Number(rows[0]?.total || 0) > 0;
+}
+
+async function hasIndex(pool, table, index) {
+  const rows = await query(pool,
+    `SELECT COUNT(*) AS total FROM information_schema.STATISTICS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?`,
+    [table, index]);
+  return Number(rows[0]?.total || 0) > 0;
+}
+
 function createPolicyStore(pool) {
-  const MAX_DAILY_PER_NUMBER = Number(process.env.WA_MAX_DAILY_PER_NUMBER || 10);
-  const MAX_BATCH_SIZE = Number(process.env.WA_MAX_BATCH_SIZE || 500);
+  const MAX_DAILY_PER_NUMBER = Math.max(1, Number(process.env.WA_MAX_DAILY_PER_NUMBER || 10));
+  const MAX_BATCH_SIZE = Math.max(1, Number(process.env.WA_MAX_BATCH_SIZE || 500));
+  const CONSENT_PENDING_HOURS = Math.max(1, Math.min(72, Number(process.env.WA_CONSENT_PENDING_HOURS || 24)));
 
   async function ensureSchema() {
     await query(pool, `
@@ -58,6 +63,7 @@ function createPolicyStore(pool) {
         service_opt_in_at DATETIME NULL,
         service_opt_in_source VARCHAR(120) NULL,
         service_opt_out_at DATETIME NULL,
+        service_opt_in_pending_at DATETIME NULL,
         last_inbound_at DATETIME NULL,
         last_inbound_text TEXT NULL,
         last_outbound_at DATETIME NULL,
@@ -76,237 +82,319 @@ function createPolicyStore(pool) {
         event_key VARCHAR(128) NULL,
         status TINYINT NOT NULL,
         reason VARCHAR(160) NULL,
+        provider_message_id VARCHAR(128) NULL,
+        provider_status VARCHAR(32) NULL,
+        record_ids LONGTEXT NULL,
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (id),
         KEY idx_wa_send_log_phone_time (no_hp, created_at),
         KEY idx_wa_send_log_hash (no_hp, message_hash, created_at),
-        KEY idx_wa_send_log_event (no_hp, message_hash, event_key, created_at)
+        KEY idx_wa_send_log_event (no_hp, event_key, created_at),
+        KEY idx_wa_send_log_provider_id (provider_message_id)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
-    const columnRows = await query(
-      pool,
-      `SELECT COUNT(*) AS total
-         FROM information_schema.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE()
-          AND TABLE_NAME = 'wa_send_log'
-          AND COLUMN_NAME = 'event_key'`
-    );
+    await query(pool, `
+      CREATE TABLE IF NOT EXISTS wa_webhook_events (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        message_id VARCHAR(128) NOT NULL,
+        event_type VARCHAR(32) NOT NULL,
+        received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_wa_webhook_message_id (message_id),
+        KEY idx_wa_webhook_received_at (received_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
 
-    if (Number(columnRows[0]?.total || 0) === 0) {
-      await query(pool, `
-        ALTER TABLE wa_send_log
-        ADD COLUMN event_key VARCHAR(128) NULL AFTER message_hash
-      `);
+    await query(pool, `
+      CREATE TABLE IF NOT EXISTS wa_consent_audit (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        no_hp VARCHAR(32) NOT NULL,
+        event_type VARCHAR(32) NOT NULL,
+        source VARCHAR(120) NOT NULL,
+        notice_version VARCHAR(64) NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        KEY idx_wa_consent_audit_phone_time (no_hp, created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+
+    const migrations = [
+      ['wa_contact_consent', 'service_opt_in_pending_at', 'ALTER TABLE wa_contact_consent ADD COLUMN service_opt_in_pending_at DATETIME NULL AFTER service_opt_out_at'],
+      ['wa_send_log', 'event_key', 'ALTER TABLE wa_send_log ADD COLUMN event_key VARCHAR(128) NULL AFTER message_hash'],
+      ['wa_send_log', 'provider_message_id', 'ALTER TABLE wa_send_log ADD COLUMN provider_message_id VARCHAR(128) NULL'],
+      ['wa_send_log', 'provider_status', 'ALTER TABLE wa_send_log ADD COLUMN provider_status VARCHAR(32) NULL'],
+      ['wa_send_log', 'record_ids', 'ALTER TABLE wa_send_log ADD COLUMN record_ids LONGTEXT NULL']
+    ];
+    for (const [table, column, sql] of migrations) {
+      if (!(await hasColumn(pool, table, column))) await query(pool, sql);
     }
 
-    const indexRows = await query(
-      pool,
-      `SELECT COUNT(*) AS total
-         FROM information_schema.STATISTICS
-        WHERE TABLE_SCHEMA = DATABASE()
-          AND TABLE_NAME = 'wa_send_log'
-          AND INDEX_NAME = 'idx_wa_send_log_event'`
-    );
-
-    if (Number(indexRows[0]?.total || 0) === 0) {
-      await query(pool, `
-        ALTER TABLE wa_send_log
-        ADD KEY idx_wa_send_log_event (no_hp, message_hash, event_key, created_at)
-      `);
+    const indexMigrations = [
+      ['wa_send_log', 'idx_wa_send_log_event', 'ALTER TABLE wa_send_log ADD KEY idx_wa_send_log_event (no_hp, event_key, created_at)'],
+      ['wa_send_log', 'idx_wa_send_log_provider_id', 'ALTER TABLE wa_send_log ADD KEY idx_wa_send_log_provider_id (provider_message_id)']
+    ];
+    for (const [table, index, sql] of indexMigrations) {
+      if (!(await hasIndex(pool, table, index))) await query(pool, sql);
     }
   }
 
   async function getConsent(number) {
     const noHp = normalizeNumber(number);
     if (!noHp) return null;
-
-    const rows = await query(
-      pool,
-      `SELECT *
-         FROM wa_contact_consent
-        WHERE no_hp = ?
-        LIMIT 1`,
-      [noHp]
-    );
-
+    const rows = await query(pool,
+      'SELECT * FROM wa_contact_consent WHERE no_hp = ? LIMIT 1', [noHp]);
     return rows[0] || null;
   }
 
-  async function upsertInbound(number, body) {
+  async function auditConsent(number, eventType, source) {
     const noHp = normalizeNumber(number);
     if (!noHp) return;
-
-    await query(pool, `
-      INSERT INTO wa_contact_consent
-        (no_hp, last_inbound_at, last_inbound_text)
-      VALUES (?, NOW(), ?)
-      ON DUPLICATE KEY UPDATE
-        last_inbound_at = VALUES(last_inbound_at),
-        last_inbound_text = VALUES(last_inbound_text)
-    `, [noHp, String(body || '').slice(0, 2000)]);
+    await query(pool,
+      `INSERT INTO wa_consent_audit (no_hp, event_type, source, notice_version)
+       VALUES (?, ?, ?, ?)`,
+      [noHp, eventType, String(source || 'whatsapp_inbound').slice(0, 120),
+       String(process.env.WA_OPTIN_NOTICE_VERSION || 'service-schedule-v1').slice(0, 64)]);
   }
 
-  async function setOptIn(number, source = 'whatsapp_keyword') {
+  async function upsertInbound(number) {
     const noHp = normalizeNumber(number);
     if (!noHp) return;
+    // Do not persist the message body; the sender's content may contain personal data.
+    await query(pool, `
+      INSERT INTO wa_contact_consent (no_hp, last_inbound_at, last_inbound_text)
+      VALUES (?, NOW(), NULL)
+      ON DUPLICATE KEY UPDATE last_inbound_at = NOW(), last_inbound_text = NULL
+    `, [noHp]);
+  }
 
+  async function setOptInPending(number, source = 'whatsapp_keyword:DAFTAR') {
+    const noHp = normalizeNumber(number);
+    if (!noHp) return;
     await query(pool, `
       INSERT INTO wa_contact_consent
-        (no_hp, service_opt_in, service_opt_in_at, service_opt_in_source, service_opt_out_at)
-      VALUES (?, 1, NOW(), ?, NULL)
+        (no_hp, service_opt_in, service_opt_in_pending_at, service_opt_in_source)
+      VALUES (?, 0, NOW(), ?)
+      ON DUPLICATE KEY UPDATE
+        service_opt_in_pending_at = NOW(),
+        service_opt_in_source = VALUES(service_opt_in_source)
+    `, [noHp, source]);
+    await auditConsent(noHp, 'PENDING', source);
+  }
+
+  async function setOptIn(number, source = 'whatsapp_double_opt_in') {
+    const noHp = normalizeNumber(number);
+    if (!noHp) return;
+    await query(pool, `
+      INSERT INTO wa_contact_consent
+        (no_hp, service_opt_in, service_opt_in_at, service_opt_in_source,
+         service_opt_out_at, service_opt_in_pending_at)
+      VALUES (?, 1, NOW(), ?, NULL, NULL)
       ON DUPLICATE KEY UPDATE
         service_opt_in = 1,
         service_opt_in_at = NOW(),
         service_opt_in_source = VALUES(service_opt_in_source),
-        service_opt_out_at = NULL
+        service_opt_out_at = NULL,
+        service_opt_in_pending_at = NULL
     `, [noHp, source]);
+    await auditConsent(noHp, 'OPT_IN', source);
   }
 
-  async function setOptOut(number, source = 'whatsapp_keyword') {
+  async function setOptOut(number, source = 'whatsapp_keyword:STOP') {
     const noHp = normalizeNumber(number);
     if (!noHp) return;
-
     await query(pool, `
       INSERT INTO wa_contact_consent
-        (no_hp, service_opt_in, service_opt_out_at, service_opt_in_source)
-      VALUES (?, 0, NOW(), ?)
+        (no_hp, service_opt_in, service_opt_out_at, service_opt_in_source,
+         service_opt_in_pending_at)
+      VALUES (?, 0, NOW(), ?, NULL)
       ON DUPLICATE KEY UPDATE
         service_opt_in = 0,
-        service_opt_out_at = NOW()
+        service_opt_out_at = NOW(),
+        service_opt_in_pending_at = NULL,
+        service_opt_in_source = VALUES(service_opt_in_source)
     `, [noHp, source]);
+    await auditConsent(noHp, 'OPT_OUT', source);
   }
 
-  async function recordInbound(message, client) {
-    if (!message || !message.from || !String(message.from).endsWith('@c.us')) return;
-
+  async function recordInbound(message, replyHandler) {
+    if (!message || !message.from) return;
     const noHp = normalizeNumber(String(message.from).split('@')[0]);
     if (!noHp) return;
 
-    const body = cleanBody(message.body);
-    // Simpan timestamp inbound saja; jangan menyimpan isi chat pasien.
-    await upsertInbound(noHp, null);
+    const body = cleanBody(message.body || (message.text && message.text.body) || '');
+    await upsertInbound(noHp);
+    const reply = async (text) => {
+      if (typeof replyHandler === 'function') return replyHandler(noHp, text);
+    };
+    const support = String(process.env.WA_SUPPORT_CONTACT_TEXT || '').trim();
+    const privacyUrl = String(process.env.WA_PRIVACY_POLICY_URL || '').trim();
+    const helpLine = support ? '\n\nBantuan petugas: ' + support : '';
+    const privacyLine = privacyUrl ? '\nKebijakan privasi: ' + privacyUrl : '';
 
     if (OPT_OUT_WORDS.has(body)) {
-      await setOptOut(noHp, 'whatsapp_keyword:' + body);
+      await setOptOut(noHp, 'whatsapp_inbound:STOP');
       try {
-        await client.sendMessage(
-          message.from,
-          'Permintaan berhenti diterima. Notifikasi WhatsApp dari RSU Islam Klaten telah dinonaktifkan. Untuk menerima kembali, kirim pesan: DAFTAR.'
-        );
-      } catch (err) {
-        console.warn('⚠️ Gagal mengirim konfirmasi opt-out ke', maskNumber(noHp), err.message);
+        await reply('Permintaan berhenti diterima. Notifikasi layanan perubahan jadwal praktik dokter dari RSU Islam Klaten telah dinonaktifkan. Anda tidak akan menerima notifikasi layanan berikutnya.' + helpLine);
+      } catch (error) {
+        console.warn('Gagal mengirim konfirmasi opt-out ke', maskNumber(noHp), error.message);
       }
-      console.log('🛑 OPT-OUT:', maskNumber(noHp));
       return;
     }
 
-    if (OPT_IN_WORDS.has(body)) {
-      await setOptIn(noHp, 'whatsapp_keyword:' + body);
+    if (START_WORDS.has(body)) {
+      await setOptInPending(noHp, 'whatsapp_inbound:DAFTAR');
       try {
-        await client.sendMessage(
-          message.from,
-          'Permintaan diterima. Anda telah menyetujui menerima notifikasi layanan dari RSU Islam Klaten melalui WhatsApp. Untuk berhenti kapan saja, balas STOP.'
+        await reply(
+          'Konfirmasi persetujuan WhatsApp — RSU Islam Klaten.\n\n' +
+          'Kami hanya akan mengirim notifikasi layanan mengenai perubahan jadwal praktik dokter melalui WhatsApp. Pesan ini bukan promosi dan tidak berisi diagnosis atau rekam medis.\n\n' +
+          'Balas SETUJU untuk menyetujui kategori pesan tersebut. Balas STOP untuk membatalkan. Persetujuan dapat dicabut kapan saja.' +
+          privacyLine + helpLine
         );
-      } catch (err) {
-        console.warn('⚠️ Gagal mengirim konfirmasi opt-in ke', maskNumber(noHp), err.message);
+      } catch (error) {
+        console.warn('Gagal mengirim konfirmasi persetujuan ke', maskNumber(noHp), error.message);
       }
-      console.log('✅ OPT-IN:', maskNumber(noHp));
+      return;
     }
+
+    if (ACCEPT_WORDS.has(body)) {
+      const consent = await getConsent(noHp);
+      const pendingAt = consent && consent.service_opt_in_pending_at
+        ? new Date(consent.service_opt_in_pending_at).getTime()
+        : 0;
+      const pendingValid = pendingAt > 0
+        && Date.now() - pendingAt <= CONSENT_PENDING_HOURS * 60 * 60 * 1000;
+      if (!pendingValid) {
+        try { await reply('Untuk memulai persetujuan notifikasi layanan RSU Islam Klaten, kirim DAFTAR terlebih dahulu.' + helpLine); }
+        catch (error) { console.warn('Gagal merespons konfirmasi tanpa permintaan awal:', error.message); }
+        return;
+      }
+      await setOptIn(noHp, 'whatsapp_double_opt_in:DAFTAR_SETUJU');
+      try {
+        await reply('Terima kasih. Persetujuan Anda untuk menerima notifikasi perubahan jadwal praktik dokter RSU Islam Klaten melalui WhatsApp telah aktif. Untuk berhenti kapan saja, balas STOP.' + helpLine);
+      } catch (error) {
+        console.warn('Gagal mengirim konfirmasi opt-in ke', maskNumber(noHp), error.message);
+      }
+    }
+  }
+
+  async function claimWebhookEvent(messageId, eventType = 'message') {
+    const id = String(messageId || '').trim();
+    if (!id) return false;
+    const result = await query(pool,
+      'INSERT IGNORE INTO wa_webhook_events (message_id, event_type) VALUES (?, ?)',
+      [id.slice(0, 128), String(eventType || 'message').slice(0, 32)]);
+    return Boolean(result && result.affectedRows === 1);
   }
 
   async function canSend(number, message, eventKey = null) {
     const noHp = normalizeNumber(number);
-    if (!noHp) {
-      return { allowed: false, status: 3, reason: 'invalid_number' };
-    }
+    if (!noHp) return { allowed: false, status: 3, reason: 'invalid_number' };
 
     const consent = await getConsent(noHp);
-
-    // Opt-out must take precedence over the default "not opted-in" state,
-    // so STOP requests are always reported as status 4 (Opt-out), never held.
-    if (consent && consent.service_opt_out_at) {
-      return { allowed: false, status: 4, reason: 'opted_out' };
+    if (consent && consent.service_opt_out_at) return { allowed: false, status: 4, reason: 'opted_out' };
+    if (!consent || Number(consent.service_opt_in) !== 1) {
+      return { allowed: false, status: 3, reason: 'explicit_opt_in_required' };
     }
 
-    // Service notifications are sent without requiring the recipient to reply DAFTAR.
-    // Explicit STOP requests remain blocked by the opt-out check above.
+    if (eventKey) {
+      const existing = await query(pool,
+        `SELECT status FROM wa_send_log WHERE no_hp = ? AND event_key = ? AND status IN (1, 6)
+         ORDER BY id DESC LIMIT 1`,
+        [noHp, String(eventKey).slice(0, 128)]);
+      if (existing.length) return { allowed: false, status: 5, reason: 'duplicate_event' };
+    }
 
-    const dailyRows = await query(
-      pool,
-      `SELECT COUNT(*) AS total
-         FROM wa_send_log
-        WHERE no_hp = ?
-          AND status = 1
+    const dailyRows = await query(pool,
+      `SELECT COUNT(*) AS total FROM wa_send_log
+        WHERE no_hp = ? AND status IN (1, 6)
           AND created_at >= CURDATE()
           AND created_at < DATE_ADD(CURDATE(), INTERVAL 1 DAY)`,
-      [noHp]
-    );
-
-    const dailyTotal = Number(dailyRows[0]?.total || 0);
-    if (dailyTotal >= MAX_DAILY_PER_NUMBER) {
+      [noHp]);
+    if (Number(dailyRows[0]?.total || 0) >= MAX_DAILY_PER_NUMBER) {
       return { allowed: false, status: 3, reason: 'daily_recipient_limit' };
     }
-
-    // Repeated sends to the same number are allowed across requests.
-    // Keep event_key for audit logging; do not reject a send by matching
-    // message hash or a time-based duplicate window.
-    return {
-      allowed: true,
-      status: 0,
-      reason: null,
-      eventKey: eventKey ? String(eventKey).slice(0, 128) : null
-    };
+    return { allowed: true, status: 0, reason: null, eventKey: eventKey ? String(eventKey).slice(0, 128) : null };
   }
 
-  async function recordOutbound(number, message, status, reason = null, eventKey = null) {
+  async function recordOutbound(number, message, status, reason = null, eventKey = null, meta = {}) {
     const noHp = normalizeNumber(number);
-    if (!noHp) return;
+    if (!noHp) return null;
+    const hash = crypto.createHash('sha256').update(String(message || ''), 'utf8').digest('hex');
+    const providerMessageId = meta && meta.providerMessageId ? String(meta.providerMessageId).slice(0, 128) : null;
+    const recordIds = meta && Array.isArray(meta.recordIds)
+      ? JSON.stringify(meta.recordIds.map(Number).filter(id => Number.isSafeInteger(id) && id > 0))
+      : null;
+    const providerStatus = Number(status) === 6 ? 'accepted' : (Number(status) === 1 ? 'sent' : 'failed');
 
-    const hash = crypto
-      .createHash('sha256')
-      .update(String(message || ''), 'utf8')
-      .digest('hex');
-
-    await query(
-      pool,
+    const result = await query(pool,
       `INSERT INTO wa_send_log
-        (no_hp, message_hash, event_key, status, reason)
-       VALUES (?, ?, ?, ?, ?)`,
-      [noHp, hash, eventKey ? String(eventKey).slice(0, 128) : null, Number(status), reason]
-    );
+        (no_hp, message_hash, event_key, status, reason, provider_message_id, provider_status, record_ids)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [noHp, hash, eventKey ? String(eventKey).slice(0, 128) : null, Number(status),
+       reason ? String(reason).slice(0, 160) : null, providerMessageId, providerStatus, recordIds]);
 
-    if (Number(status) === 1) {
-      await query(
-        pool,
+    if (Number(status) === 1 || Number(status) === 6) {
+      await query(pool,
         `INSERT INTO wa_contact_consent (no_hp, last_outbound_at)
          VALUES (?, NOW())
          ON DUPLICATE KEY UPDATE last_outbound_at = NOW()`,
-        [noHp]
-      );
+        [noHp]);
     }
+    return result.insertId || null;
+  }
+
+  async function updateProviderStatus(messageId, providerStatus, errorText = null) {
+    const id = String(messageId || '').trim();
+    if (!id) return null;
+    const rows = await query(pool,
+      'SELECT no_hp, record_ids FROM wa_send_log WHERE provider_message_id = ? ORDER BY id DESC LIMIT 1',
+      [id.slice(0, 128)]);
+    if (!rows.length) return null;
+
+    const normalizedStatus = String(providerStatus || '').toLowerCase().slice(0, 32);
+    const failed = normalizedStatus === 'failed';
+    const sent = ['sent', 'delivered', 'read'].includes(normalizedStatus);
+    const sql = "UPDATE wa_send_log SET provider_status = ?, " +
+      "status = CASE WHEN ? = 'failed' THEN 2 WHEN ? IN ('sent', 'delivered', 'read') THEN 1 ELSE status END, " +
+      "reason = CASE WHEN ? = 'failed' THEN ? ELSE reason END " +
+      "WHERE provider_message_id = ?";
+    await query(pool, sql, [
+      normalizedStatus, normalizedStatus, normalizedStatus, normalizedStatus,
+      errorText ? String(errorText).slice(0, 160) : 'meta_delivery_failed',
+      id.slice(0, 128)
+    ]);
+
+    let recordIds = [];
+    try { recordIds = JSON.parse(rows[0].record_ids || '[]'); } catch (_) {}
+    return { number: rows[0].no_hp, recordIds, status: failed ? 2 : (sent ? 1 : 6) };
+  }
+
+  async function releaseWebhookEvent(messageId) {
+    const id = String(messageId || '').trim();
+    if (!id) return;
+    await query(pool, 'DELETE FROM wa_webhook_events WHERE message_id = ?', [id.slice(0, 128)]);
   }
 
   function validateBatchSize(numbers) {
-    const list = String(numbers || '')
-      .split(',')
-      .map(n => n.trim())
-      .filter(Boolean);
-
-    return {
-      list,
-      allowed: list.length <= MAX_BATCH_SIZE
-    };
+    const list = Array.isArray(numbers)
+      ? [...new Set(numbers.map(value => String(value || '').trim()).filter(Boolean))]
+      : [...new Set(String(numbers || '').split(',').map(value => value.trim()).filter(Boolean))];
+    return { list, allowed: list.length <= MAX_BATCH_SIZE };
   }
 
   return {
     ensureSchema,
     getConsent,
+    setOptInPending,
     setOptIn,
     setOptOut,
     recordInbound,
+    claimWebhookEvent,
+    releaseWebhookEvent,
     canSend,
     recordOutbound,
+    updateProviderStatus,
     validateBatchSize,
     maskNumber,
     normalizeNumber

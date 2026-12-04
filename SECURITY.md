@@ -1,21 +1,17 @@
 # Security Policy
 
-## Supported Versions
+## Supported deployment
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+The supported deployment is the current main branch with the official Meta WhatsApp Business Platform Cloud API transport, HTTPS, protected admin endpoints and private environment configuration.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+## Reporting a vulnerability
 
-## Reporting a Vulnerability
+Do not publish credentials, access tokens, patient data, webhook signatures or session artifacts in an issue. Report security concerns privately to the repository maintainers and include a minimal reproduction without sensitive data.
 
-Use this section to tell people how to report a vulnerability.
+## Operational security
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+- Rotate credentials if they were ever committed.
+- Keep the Node service on port 9002 behind a firewall and HTTPS reverse proxy.
+- Restrict CORS to the exact dashboard origin.
+- Protect admin access with unique LAB/EDP credentials.
+- Revoke browser sessions whose token/profile data was exposed.

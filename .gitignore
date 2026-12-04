@@ -1,6 +1,21 @@
+# Private runtime and secrets
 .env
 .env.*
 !.env.example
+tokens/
 .wwebjs_auth/
-qr_code.png
 node_modules/
+*.log
+npm-debug.log*
+
+# Database dumps and operator notes must never be committed
+db/
+note/
+trash/
+*.sql
+/*.png
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.vscode/
