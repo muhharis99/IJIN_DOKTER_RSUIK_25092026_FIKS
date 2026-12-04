@@ -87,6 +87,8 @@ $(document).ready(function () {
         tableInitialized = true;
 
         $('#TblBtlKirim tbody').empty();
+        var $historyHeader = $('#TblBtlKirim thead tr');
+        if ($historyHeader.find('th').length === 8) $historyHeader.append('<th>Aksi</th>');
         $('#TblBtlKirim').off('xhr.dt.dashboardSummary').on('xhr.dt.dashboardSummary', function (event, settings, json) {
             if (!json || !json.summary) return;
             var summary = json.summary;
@@ -148,6 +150,7 @@ $(document).ready(function () {
                 { orderable: false                 },
                 { orderable: false, width: '130px' },
                 { orderable: false, width: '100px' },
+                { orderable: false, searchable: false, width: '95px' }
             ],
             pageLength: 10,
             lengthMenu: [10, 25, 50, 100],
@@ -155,6 +158,49 @@ $(document).ready(function () {
 
             stateSave: false,
             autoWidth: false,
+        });
+
+        $('#TblBtlKirim tbody').off('click.doctorHistoryDetail').on('click.doctorHistoryDetail', '.btn-history-detail', function () {
+            var detail;
+            try {
+                detail = JSON.parse(this.getAttribute('data-detail') || '{}');
+            } catch (_) {
+                Swal.fire('Detail tidak tersedia', 'Data riwayat tidak dapat dibaca.', 'warning');
+                return;
+            }
+
+            function escapeHistoryValue(value) {
+                return $('<div>').text(value === null || value === undefined || value === '' ? '-' : String(value)).html();
+            }
+
+            var statusLabels = {
+                1: 'Terkirim',
+                2: 'Gagal',
+                3: 'Ditahan kebijakan',
+                4: 'Opt-out',
+                5: 'Duplikat'
+            };
+            var fields = [
+                ['No. Rekam Medis', detail.no_reg],
+                ['No. HP', detail.no_hp],
+                ['Nama Pasien', detail.nama_pasien],
+                ['Poli', detail.nama_poli],
+                ['Dokter', detail.nama_dokter],
+                ['Tanggal Kirim', detail.tgl_kirim_pesan],
+                ['Status', statusLabels[detail.status] || 'Tidak diketahui']
+            ];
+            var html = '<div style="text-align:left;display:grid;grid-template-columns:140px 1fr;gap:7px 10px;font-size:12px;">';
+            fields.forEach(function (field) {
+                html += '<strong>' + escapeHistoryValue(field[0]) + '</strong><span>' + escapeHistoryValue(field[1]) + '</span>';
+            });
+            html += '<strong>Pesan</strong><div style="white-space:pre-wrap;overflow-wrap:anywhere;">' + escapeHistoryValue(detail.pesan) + '</div></div>';
+            Swal.fire({
+                title: 'Detail Riwayat Pengiriman',
+                html: html,
+                width: 650,
+                confirmButtonText: 'Tutup',
+                confirmButtonColor: '#399f70'
+            });
         });
 
         bindFilterEvents();
