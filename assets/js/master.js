@@ -99,7 +99,7 @@ $(document).ready(function () {
                 ' | Ditahan: ' + (summary.blocked || 0) +
                 ' | Opt-out: ' + (summary.optout || 0) +
                 ' | Duplikat: ' + (summary.duplicate || 0) +
-                ' | Belum diproses: ' + (summary.pending || 0)
+                ' | Sedang diproses: ' + (summary.pending || 0)
             );
         });
 
