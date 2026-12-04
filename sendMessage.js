@@ -107,7 +107,7 @@ function getConnectionStatus() {
   return {
     ...connectionStatus,
     ready: Boolean(clientReady && connectionStatus.ready),
-    qrAvailable: Boolean(qrDataUrl || connectionStatus.qrAvailable),
+    qrAvailable: Boolean(qrDataUrl && !clientReady),
     account,
     sendInProgress,
     events: connectionStatus.events.map(event => ({ ...event }))
@@ -261,6 +261,8 @@ targetClient.on('loading_screen', (percent, message) => {
 targetClient.on('ready', async () => {
   if (targetClient !== client) return;
   clientReady = true;
+  initializing = false;
+  qrDataUrl = null;
   updateConnectionStatus({
     phase: 'ready',
     label: 'WhatsApp siap digunakan untuk mengirim pesan.',
@@ -307,6 +309,7 @@ targetClient.on('auth_failure', (msg) => {
   if (targetClient !== client) return;
   console.error('❌ WhatsApp auth failure:', msg);
   clientReady = false;
+  initializing = false;
   updateConnectionStatus({
     phase: 'error',
     label: 'Autentikasi WhatsApp gagal. Periksa terminal dan coba sambungkan kembali.',
@@ -321,6 +324,7 @@ targetClient.on('disconnected', async (reason) => {
   console.warn('🔴 WhatsApp disconnected:', reason);
 
   clientReady = false;
+  initializing = false;
   updateConnectionStatus({
     phase: 'disconnected',
     label: 'WhatsApp terputus. Silakan tunggu koneksi pulih atau pindai QR jika diminta.',
@@ -365,7 +369,7 @@ targetClient.on('message', async (message) => {
   if (targetClient !== client) return;
   if (!policyStore) return;
   try {
-    await policyStore.recordInbound(message, client);
+    await policyStore.recordInbound(message, targetClient);
   } catch (err) {
     console.error('❌ Gagal memproses pesan masuk untuk policy guard:', err.message);
   }
@@ -789,7 +793,7 @@ initializeClient();
 
 module.exports = {
   sendMessage,
-  client: () => client,
+  get client() { return client; },
   setPolicyStore,
   getConnectionStatus,
   getQrDataUrl,
