@@ -73,7 +73,7 @@ $(document).ready(function () {
         /* Keep the original QR modal and its legacy port-8049 image flow alive.
            Move only the connection-status panel into the new Pairing tab. */
         var $waPanel = $oldModal.find('#waConnectionPanel').detach();
-        if ($oldModal.length) $oldModal.detach().appendTo($body);
+        if ($oldModal.length) $oldModal.remove();
         $oldShell.remove();
 
         var $shell = $('<div class="app-shell dashboard-mode"></div>');
@@ -369,7 +369,7 @@ $(document).ready(function () {
             });
 
             $.ajax({
-                url:         'http://192.168.0.93:3000/send',
+                url:         adminApiBase + '/send',
                 type:        'POST',
                 contentType: 'application/json',
                 data:        JSON.stringify({
@@ -465,7 +465,8 @@ $(document).ready(function () {
         $('#cancelEdit').hide();
     });
 
-    var adminApiBase = 'http://192.168.0.93:3000';
+    var gatewayApiHost = window.location.hostname || 'localhost';
+    var adminApiBase = window.location.protocol + '//' + gatewayApiHost + ':3000';
     var currentAdmin = null;
     var dashboardStatusTimer = null;
     var dashboardRequestBusy = false;
@@ -523,6 +524,7 @@ $(document).ready(function () {
 
         refreshGatewayDashboard();
         activateDashboardTab('panelData');
+        startWhatsAppStatusPolling();
 
         if (dashboardStatusTimer) window.clearInterval(dashboardStatusTimer);
         dashboardStatusTimer = window.setInterval(refreshGatewayDashboard, 3000);
@@ -629,8 +631,12 @@ $(document).ready(function () {
         return adminRequest('GET', '/admin/api/health').done(function (result) {
             var health = result.database === 'up' ? 'READY' : (result.database || 'ERROR').toUpperCase();
             $('#healthValue, #sideHealth, #diagnosticHealth').text(health);
-        }).fail(function () {
+        }).fail(function (xhr) {
             $('#healthValue, #sideHealth, #diagnosticHealth').text('ERROR');
+            var message = xhr.responseJSON && xhr.responseJSON.message
+                ? xhr.responseJSON.message
+                : 'MariaDB tidak dapat dihubungi. Periksa konfigurasi .env.';
+            $('#stateHint').text(message);
         });
     }
 
@@ -675,7 +681,7 @@ $(document).ready(function () {
 
     var waStatusPollTimer = null;
     var waStatusRequestInFlight = false;
-    var waStatusUrl = 'http://192.168.0.93:3000/status';
+    var waStatusUrl = adminApiBase + '/status';
 
     function renderWhatsAppConnectionStatus(status) {
         var phase = String(status.phase || 'starting');
@@ -822,35 +828,12 @@ $(document).ready(function () {
     document.getElementById('btnScanWA').addEventListener('click', function (e) {
         e.preventDefault();
         activateDashboardTab('panelPairing');
-
-        /* Keep the original legacy QR modal action intact. */
-        var qrUrl = 'http://192.168.0.93:8049/service_wa_with_venom/qr_code.png';
-        var qrImage = document.getElementById('qrImage');
-        var qrFallback = document.getElementById('qrFallback');
-
-        if (qrImage && qrFallback) {
-            qrImage.style.display = 'block';
-            qrFallback.style.display = 'none';
-            qrImage.src = qrUrl + '?t=' + Date.now();
-            qrImage.onerror = function () {
-                qrImage.style.display = 'none';
-                qrFallback.style.display = 'block';
-            };
-        }
-
-        if ($('#qrModal').length) $('#qrModal').modal('show');
+        loadGatewayQr();
+        startWhatsAppStatusPolling();
     });
 
     $('#btnRefreshGatewayQR, #getQr').on('click', function () {
         loadGatewayQr();
-    });
-
-    $('#qrModal').on('shown.bs.modal', function () {
-        startWhatsAppStatusPolling();
-    });
-
-    $('#qrModal').on('hidden.bs.modal', function () {
-        stopWhatsAppStatusPolling();
     });
 
 
