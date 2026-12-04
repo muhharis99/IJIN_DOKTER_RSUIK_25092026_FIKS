@@ -70,8 +70,7 @@ $(document).ready(function () {
         var $filterPanel = $mainOld.find('.filter-panel').first().detach();
         var $tableWrapper = $mainOld.find('.table-wrapper').first().detach();
         var $oldModal = $oldShell.find('#qrModal').first();
-        /* Keep the original QR modal and its legacy port-8049 image flow alive.
-           Move only the connection-status panel into the new Pairing tab. */
+        /* Keep the connection-status panel and move it into the new Pairing tab. */
         var $waPanel = $oldModal.find('#waConnectionPanel').detach();
         if ($oldModal.length) $oldModal.remove();
         $oldShell.remove();
@@ -120,7 +119,7 @@ $(document).ready(function () {
         $shell.append($dashboard);
         $body.prepend($shell);
 
-        var host = window.location.hostname || '192.168.0.93';
+        var host = window.location.hostname || 'localhost';
         $('#serverAddress').text(host);
         $('#sendEndpoint').text(window.location.protocol + '//' + host + ':3000/send');
     })();
