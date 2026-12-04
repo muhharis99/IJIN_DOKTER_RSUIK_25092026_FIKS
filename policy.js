@@ -299,7 +299,7 @@ function createPolicyStore(pool) {
 
     if (eventKey) {
       const existing = await query(pool,
-        `SELECT status FROM wa_send_log WHERE no_hp = ? AND event_key = ? AND status = 1
+        `SELECT status FROM wa_send_log WHERE no_hp = ? AND event_key = ? AND status IN (1, 6)
          ORDER BY id DESC LIMIT 1`,
         [noHp, String(eventKey).slice(0, 128)]);
       if (existing.length) return { allowed: false, status: 5, reason: 'duplicate_event' };
@@ -351,18 +351,30 @@ function createPolicyStore(pool) {
       'SELECT no_hp, record_ids FROM wa_send_log WHERE provider_message_id = ? ORDER BY id DESC LIMIT 1',
       [id.slice(0, 128)]);
     if (!rows.length) return null;
+
     const normalizedStatus = String(providerStatus || '').toLowerCase().slice(0, 32);
+    const failed = normalizedStatus === 'failed';
+    const sent = ['sent', 'delivered', 'read'].includes(normalizedStatus);
     await query(pool,
-      `UPDATE wa_send_log
+      \`UPDATE wa_send_log
           SET provider_status = ?,
-              status = CASE WHEN ? = 'failed' THEN 2 ELSE status END,
+              status = CASE WHEN ? = 'failed' THEN 2
+                            WHEN ? IN ('sent', 'delivered', 'read') THEN 1
+                            ELSE status END,
               reason = CASE WHEN ? = 'failed' THEN ? ELSE reason END
-        WHERE provider_message_id = ?`,
-      [normalizedStatus, normalizedStatus, normalizedStatus,
+        WHERE provider_message_id = ?\`,
+      [normalizedStatus, normalizedStatus, normalizedStatus, normalizedStatus,
        errorText ? String(errorText).slice(0, 160) : 'meta_delivery_failed', id.slice(0, 128)]);
+
     let recordIds = [];
     try { recordIds = JSON.parse(rows[0].record_ids || '[]'); } catch (_) {}
-    return { number: rows[0].no_hp, recordIds, status: normalizedStatus === 'failed' ? 2 : 1 };
+    return { number: rows[0].no_hp, recordIds, status: failed ? 2 : (sent ? 1 : 6) };
+  }
+
+  async function releaseWebhookEvent(messageId) {
+    const id = String(messageId || '').trim();
+    if (!id) return;
+    await query(pool, 'DELETE FROM wa_webhook_events WHERE message_id = ?', [id.slice(0, 128)]);
   }
 
   function validateBatchSize(numbers) {
@@ -380,6 +392,7 @@ function createPolicyStore(pool) {
     setOptOut,
     recordInbound,
     claimWebhookEvent,
+    releaseWebhookEvent,
     canSend,
     recordOutbound,
     updateProviderStatus,

@@ -71,7 +71,8 @@ function updateStatusForRecipient(recordIds, number, status, allowUpdateExisting
   const sql = `UPDATE batal_praktek_detil_wa
                   SET status = ?
                 WHERE id IN (${placeholders})
-                  AND no_hp = ?${statusCondition}`;
+                  AND no_hp = ?
+                  AND (status IS NULL OR status = '' OR status IN (2, 3, 6))${allowUpdateExisting ? '' : ''}`;
   return new Promise((resolve, reject) => {
     db.query(sql, [Number(status), ...ids, localNumber(number)], (err, result) => {
       if (err) return reject(err);
@@ -91,7 +92,7 @@ function getRecipientRows(recordIds) {
                  WHERE id IN (${placeholders})
                    AND no_hp IS NOT NULL
                    AND TRIM(no_hp) <> ''
-                   AND (status IS NULL OR status = '')
+                   AND (status IS NULL OR status = '' OR status IN (2, 3))
                  ORDER BY id ASC`;
   return new Promise((resolve, reject) => {
     db.query(sql, ids, (err, rows) => {
@@ -218,27 +219,35 @@ app.post('/webhook/whatsapp', async (req, res) => {
           else if (message.interactive && message.interactive.list_reply) body = message.interactive.list_reply.title || '';
           if (!body) continue;
 
-          await policy.recordInbound(
-            { from: message.from, body: body },
-            (number, replyText) => cloudApi.sendTextMessage(number, replyText)
-          );
+          try {
+            await policy.recordInbound(
+              { from: message.from, body: body },
+              (number, replyText) => cloudApi.sendTextMessage(number, replyText)
+            );
+          } catch (error) {
+            try { await policy.releaseWebhookEvent(message.id); } catch (_) {}
+            throw error;
+          }
         }
 
         const statuses = Array.isArray(value.statuses) ? value.statuses : [];
         for (const status of statuses) {
           if (!status || !status.id || !status.status) continue;
+          const errorText = status.errors && status.errors[0]
+            ? String(status.errors[0].title || status.errors[0].message || 'Meta delivery failed')
+            : null;
+          // Wait until the corresponding outbound log exists before consuming this webhook.
+          const update = await policy.updateProviderStatus(status.id, status.status, errorText);
+          if (!update) continue;
+
           const first = await policy.claimWebhookEvent(
             status.id + ':' + status.status + ':' + String(status.timestamp || ''),
             'status'
           );
           if (!first) continue;
 
-          const errorText = status.errors && status.errors[0]
-            ? String(status.errors[0].title || status.errors[0].message || 'Meta delivery failed')
-            : null;
-          const update = await policy.updateProviderStatus(status.id, status.status, errorText);
-          if (update && update.status === 2) {
-            await updateStatusForRecipient(update.recordIds, update.number, 2, true);
+          if (update.status === 1 || update.status === 2) {
+            await updateStatusForRecipient(update.recordIds, update.number, update.status, true);
           }
         }
       }
