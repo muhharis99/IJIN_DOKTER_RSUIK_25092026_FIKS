@@ -355,16 +355,15 @@ function createPolicyStore(pool) {
     const normalizedStatus = String(providerStatus || '').toLowerCase().slice(0, 32);
     const failed = normalizedStatus === 'failed';
     const sent = ['sent', 'delivered', 'read'].includes(normalizedStatus);
-    await query(pool,
-      \`UPDATE wa_send_log
-          SET provider_status = ?,
-              status = CASE WHEN ? = 'failed' THEN 2
-                            WHEN ? IN ('sent', 'delivered', 'read') THEN 1
-                            ELSE status END,
-              reason = CASE WHEN ? = 'failed' THEN ? ELSE reason END
-        WHERE provider_message_id = ?\`,
-      [normalizedStatus, normalizedStatus, normalizedStatus, normalizedStatus,
-       errorText ? String(errorText).slice(0, 160) : 'meta_delivery_failed', id.slice(0, 128)]);
+    const sql = "UPDATE wa_send_log SET provider_status = ?, " +
+      "status = CASE WHEN ? = 'failed' THEN 2 WHEN ? IN ('sent', 'delivered', 'read') THEN 1 ELSE status END, " +
+      "reason = CASE WHEN ? = 'failed' THEN ? ELSE reason END " +
+      "WHERE provider_message_id = ?";
+    await query(pool, sql, [
+      normalizedStatus, normalizedStatus, normalizedStatus, normalizedStatus,
+      errorText ? String(errorText).slice(0, 160) : 'meta_delivery_failed',
+      id.slice(0, 128)
+    ]);
 
     let recordIds = [];
     try { recordIds = JSON.parse(rows[0].record_ids || '[]'); } catch (_) {}

@@ -71,7 +71,7 @@ function updateStatusForRecipient(recordIds, number, status, allowUpdateExisting
   const sql = `UPDATE batal_praktek_detil_wa
                   SET status = ?
                 WHERE id IN (${placeholders})
-                  AND no_hp = ?                  AND no_hp = ?${statusCondition}`;
+                  AND no_hp = ?${statusCondition}`;
   return new Promise((resolve, reject) => {
     db.query(sql, [Number(status), ...ids, localNumber(number)], (err, result) => {
       if (err) return reject(err);
@@ -235,19 +235,25 @@ app.post('/webhook/whatsapp', async (req, res) => {
           const errorText = status.errors && status.errors[0]
             ? String(status.errors[0].title || status.errors[0].message || 'Meta delivery failed')
             : null;
-          // Wait until the corresponding outbound log exists before consuming this webhook.
+          // Wait until the outbound log exists. If it is not ready yet, return 5xx
+          // so Meta can retry delivery instead of losing the status update.
           const update = await policy.updateProviderStatus(status.id, status.status, errorText);
-          if (!update) continue;
-
-          const first = await policy.claimWebhookEvent(
-            status.id + ':' + status.status + ':' + String(status.timestamp || ''),
-            'status'
-          );
-          if (!first) continue;
+          if (!update) {
+            const error = new Error('Outbound log belum tersedia untuk webhook status Meta.');
+            error.code = 'WEBHOOK_OUTBOUND_LOG_NOT_FOUND';
+            throw error;
+          }
 
           if (update.status === 1 || update.status === 2) {
             await updateStatusForRecipient(update.recordIds, update.number, update.status, true);
           }
+
+          // Claim only after both the outbound log and the application row are updated.
+          // Reprocessing a repeated webhook is idempotent.
+          const statusEventKey = crypto.createHash('sha256')
+            .update(status.id + ':' + status.status + ':' + String(status.timestamp || ''))
+            .digest('hex');
+          await policy.claimWebhookEvent(statusEventKey, 'status');
         }
       }
     }
