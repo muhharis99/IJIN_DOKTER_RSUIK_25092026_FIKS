@@ -517,10 +517,7 @@ $(document).ready(function () {
 
     function openDashboard(admin) {
         currentAdmin = admin || {};
-        $('.app-shell').removeClass('login-mode').addClass('dashboard-mode');
-        $('#loginArea').addClass('hidden');
         $('#dashboardArea').removeClass('hidden');
-        $('#welcomeUser').text(currentAdmin.username || 'Administrator');
 
         applyDashboardTabPermissions();
 
