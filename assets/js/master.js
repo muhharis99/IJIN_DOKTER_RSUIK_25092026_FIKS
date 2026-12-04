@@ -86,7 +86,7 @@ $(document).ready(function () {
         $qrFrame.append($qrPanelImage).append($qrPlaceholder);
         if (!$waPanel.length) $waPanel = $('<div id="waConnectionPanel" class="wa-status-panel"></div>');
 
-        var $qrInfo = $('<div class="qr-info"><div class="section-bar">STATUS PAIRING</div><div class="side-row"><span>Status QR</span><strong id="qrStatusText">Menunggu</strong></div><div class="side-row"><span>Nomor WhatsApp</span><strong id="qrAccountNumber">-</strong></div><p class="help-text mt-2">Buka WhatsApp → Perangkat tertaut → Tautkan perangkat, kemudian pindai QR di sebelah kiri.</p><button type="button" id="btnRefreshGatewayQR" class="btn-coral w-100 mt-2"><i class="bi bi-qr-code-scan me-1"></i> Ambil QR Gateway</button><button type="button" id="getQr" class="btn-outline-soft w-100 mt-2"><i class="bi bi-eye me-1"></i> Ambil QR</button><button type="button" id="newQr" class="btn-coral w-100 mt-2"><i class="bi bi-arrow-repeat me-1"></i> Buat QR Baru</button></div>');
+        var $qrInfo = $('<div class="qr-info"><div class="section-bar">STATUS PAIRING</div><div class="side-row"><span>Status QR</span><strong id="qrStatusText">Menunggu</strong></div><div class="side-row"><span>Nomor WhatsApp</span><strong id="qrAccountNumber">-</strong></div><p class="help-text mt-2">Buka WhatsApp → Perangkat tertaut → Tautkan perangkat, kemudian pindai QR di sebelah kiri.</p><button type="button" id="btnScanWA" class="btn-coral w-100 mt-2"><i class="bi bi-qr-code-scan me-1"></i> Scan Ulang WhatsApp</button><button type="button" id="btnRefreshGatewayQR" class="btn-coral w-100 mt-2"><i class="bi bi-qr-code-scan me-1"></i> Ambil QR Gateway</button><button type="button" id="getQr" class="btn-outline-soft w-100 mt-2"><i class="bi bi-eye me-1"></i> Ambil QR</button><button type="button" id="newQr" class="btn-coral w-100 mt-2"><i class="bi bi-arrow-repeat me-1"></i> Buat QR Baru</button></div>');
         $qrInfo.append($waPanel);
 
         var $panelPairing = $('<section id="panelPairing" class="tab-panel" role="tabpanel"><section class="panel-section"><div class="section-bar">B. PENGATURAN PAIRING WHATSAPP</div><div class="panel-content"><div class="pairing-fields"><div class="field-row"><label>Status koneksi WhatsApp:</label><div class="readonly-field" id="pairingState">Menunggu...</div></div><div class="field-row"><label>Status QR pairing:</label><div class="readonly-field" id="pairingQrState">Belum tersedia</div></div><div class="field-row"><label>QR terakhir dibuat:</label><div class="readonly-field" id="lastQrShort">-</div></div><div class="field-row"><label>Nama akun tertaut:</label><div class="readonly-field" id="pairingAccount">Belum terhubung</div></div></div></div></section><section class="panel-section"><div class="section-bar">QR CODE WHATSAPP</div><div class="panel-content"><div class="qr-layout" id="qrLayout"></div><p class="help-text">Restart mempertahankan sesi tersimpan. Logout &amp; Ganti Nomor menghapus sesi lama sehingga QR baru perlu dipindai.</p></div></section><section class="panel-section"><div class="section-bar">TINDAKAN</div><div class="panel-content"><div class="action-row"><div class="action-cell"><div class="action-title">Restart Koneksi WhatsApp:</div><p class="help-text">Inisialisasi ulang client tanpa menghapus sesi tersimpan.</p><button type="button" id="restart" class="btn-green w-100"><i class="bi bi-arrow-clockwise me-1"></i> Restart WhatsApp</button></div><div class="action-cell"><div class="action-title">Logout &amp; Ganti Nomor:</div><p class="help-text">Hapus sesi saat ini, kemudian scan QR dengan nomor pengganti.</p><button type="button" id="switch" class="btn-red w-100"><i class="bi bi-box-arrow-right me-1"></i> Logout &amp; Ganti Nomor</button></div></div></div></section></section>');
@@ -119,7 +119,7 @@ $(document).ready(function () {
         );
         var $main = $('<main class="main-panel"></main>').append($tabs, $panelData, $panelPairing, $panelDiagnostic, $panelIntegration, $panelSend, $panelHistory);
         var $workspace = $('<div class="workspace"></div>').append($sidebar, $main);
-        var $header = $('<header class="topbar"><h1 class="page-title" id="pageTitle">WhatsApp Gateway Izin Dokter</h1><button type="button" id="btnScanWA" class="btn-scan-top"><i class="bi bi-qr-code-scan"></i> Scan Ulang WhatsApp</button><div class="welcome" id="headerWelcome">Akses Langsung</div></header>');
+        var $header = $('<header class="topbar"><h1 class="page-title" id="pageTitle">WhatsApp Gateway Izin Dokter</h1><div class="welcome" id="headerWelcome">Akses Langsung</div></header>');
         var $footer = $('<footer class="dashboard-footer"><span>Copyright © ' + new Date().getFullYear() + ' · Tim IT RSU Islam Klaten</span><span>WhatsApp Gateway Izin Dokter · Node.js · Port 3000</span></footer>');
         var $dashboard = $('<section id="dashboardArea"></section>').append($header, $('<div class="content-wrap"></div>').append($workspace), $footer);
         $shell.append($dashboard);
@@ -1000,24 +1000,4 @@ $(document).ready(function () {
     }
 
 });
-
-/* Center the WA Gateway canvas on desktop; restore full width on mobile. */
-(function applyGatewayCanvasWidth() {
-    if (!document.body || !document.querySelector('.page-wrapper')) return;
-
-    var styleId = 'wa-gateway-centered-canvas';
-    if (document.getElementById(styleId)) return;
-
-    var style = document.createElement('style');
-    style.id = styleId;
-    style.textContent = [
-        'html { min-height: 100%; background: #f5f5f5; }',
-        'body { box-sizing: border-box; width: min(1177px, calc(100vw - 36px)) !important; min-height: 100vh; margin-left: max(18px, calc((100vw - 1177px) / 2)) !important; margin-right: 0 !important; border-left: 1px solid #d8d8d8; border-right: 1px solid #d8d8d8; background: #fff; overflow-x: hidden; }',
-        '.navbar, .page-wrapper, footer { width: 100%; }',
-        '.page-wrapper { max-width: none; }',
-        'footer { margin: 2rem 0 0; }',
-        '@media (max-width: 680px) { body { width: 100% !important; margin-left: 0 !important; margin-right: 0 !important; border-left: 0; border-right: 0; } }'
-    ].join('\n');
-
-    document.head.appendChild(style);
-})();
+/* Dashboard canvas width is controlled by gateway-dashboard.css. */
