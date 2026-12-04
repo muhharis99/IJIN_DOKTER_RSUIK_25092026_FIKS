@@ -1,7 +1,7 @@
 Options -Indexes
 
 <IfModule mod_authz_core.c>
-  <FilesMatch "^(?:\.env(?:\..*)?|\.gitignore|package(?:-lock)?\.json|(?:server|sendMessage|policy|adminSecurity|adminAccess|adminApi|whatsappCloudApi|loadEnv)\.js|.*\.(?:md|sql|log)|mintty\..*\.png|index_file\.php)$">
+  <FilesMatch "^(?:\.env(?:\..*)?|\.gitignore|package(?:-lock)?\.json|(?:server|sendMessage|policy|adminSecurity|adminAccess|adminApi|whatsappCloudApi|loadEnv)\.js|.*\.(?:md|sql|log)|mintty\..*\.png|index_file\.php|bootstrap\.php)$">
     Require all denied
   </FilesMatch>
 </IfModule>
