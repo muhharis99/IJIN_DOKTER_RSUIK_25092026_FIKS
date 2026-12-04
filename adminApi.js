@@ -18,7 +18,7 @@ function safeEqual(leftValue, rightValue) {
 }
 
 function readBearerToken(req) {
-  return String(req.get('authorization') || '').replace(/^Bearer\\s+/i, '').trim();
+  return String(req.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
 }
 
 function identityFor(req) {
