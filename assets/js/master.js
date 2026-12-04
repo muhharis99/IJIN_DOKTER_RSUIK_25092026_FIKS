@@ -2,96 +2,73 @@ $(document).ready(function () {
     /* Layout-only shell: keep all form/table/modal IDs and handlers untouched. */
     (function initializeRsuikDashboardLayout() {
         var $body = $('body');
-        var $nav = $('body > nav.navbar').first();
-        var $page = $('body > .page-wrapper').first();
+        var $oldShell = $('body > .app-shell').first();
+        var $page = $oldShell.find('.page-wrapper').first();
+        var $mainOld = $oldShell.find('.main-panel').first();
+        if (!$page.length || !$mainOld.length) return;
 
-        if (!$nav.length || !$page.length || $body.hasClass('rsuik-dashboard-page')) {
-            return;
-        }
+        var $notices = $mainOld.find('.notice-stack').children('.info-banner').detach();
+        var $sendCard = $mainOld.find('.card-modern').first().detach();
+        var $filterPanel = $mainOld.find('.filter-panel').first().detach();
+        var $tableWrapper = $mainOld.find('.table-wrapper').first().detach();
+        var $oldModal = $oldShell.find('#qrModal').first();
+        var $qrImage = $oldModal.find('#qrImage').detach();
+        var $qrFallback = $oldModal.find('#qrFallback').detach();
+        var $waPanel = $oldModal.find('#waConnectionPanel').detach();
+        $oldShell.remove();
 
-        $body.addClass('rsuik-dashboard-page');
-        var themeLink = document.createElement('link');
-        themeLink.rel = 'stylesheet';
-        themeLink.href = './assets/css/rsuik-dashboard.css?v=20261204';
-        document.head.appendChild(themeLink);
+        var $shell = $('<div class="app-shell login-mode"></div>');
+        var $login = $('<section id="loginArea" class="login-area"><div class="login-card"><div class="login-card-body"><h2 class="login-title">Login WhatsApp Gateway</h2><div class="login-divider"></div><form id="loginForm"><label class="login-field-label" for="username">USERNAME :</label><input class="form-control" id="username" name="username" autocomplete="username" required><label class="login-field-label password-label" for="password">PASSWORD :</label><input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required><button type="submit" id="loginButton" class="btn-rme-login">Login</button><div id="loginError" class="login-error" role="alert"></div></form></div></div></section>');
+        var $sidebar = $('<aside class="sidebar"><section class="sidebar-block"><div class="section-bar">UNIT / GATEWAY</div><div class="section-body"><label class="field-label">Gateway aktif:</label><div class="readonly-field mb-2"><i class="bi bi-hospital"></i> Notifikasi Praktik Dokter RSUIK</div><div class="side-row"><span>Alamat server</span><strong id="serverAddress">-</strong></div><div class="side-row"><span>Port gateway</span><strong>3000</strong></div><button type="button" id="refreshSide" class="btn-coral mt-2"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button></div></section><section class="sidebar-block"><div class="section-bar">LIST STATUS GATEWAY</div><div class="section-body p-0"><table class="status-table"><tbody><tr><td><span class="status-square ready"></span> READY — Siap mengirim</td></tr><tr><td><span class="status-square qr"></span> QR — Menunggu pairing</td></tr><tr><td><span class="status-square warn"></span> STARTING — Inisialisasi</td></tr><tr><td><span class="status-square bad"></span> ERROR / DISCONNECTED</td></tr></tbody></table><div class="px-2 py-1"><div class="side-row"><span>Status aktual</span><strong id="sideState">Memeriksa...</strong></div><div class="side-row"><span>Health check</span><strong id="sideHealth">-</strong></div></div></div></section><section class="sidebar-block"><div class="section-bar">AKUN WHATSAPP</div><div class="section-body"><div class="side-row"><span>Nomor</span><strong id="sideNumber">Belum terhubung</strong></div><div class="side-row"><span>Nama akun</span><strong id="sideName">-</strong></div><div class="side-row"><span>Platform</span><strong id="sidePlatform">-</strong></div></div></section></aside>');
+        var $header = $('<header class="topbar"><h1 class="page-title" id="pageTitle">WhatsApp Gateway Izin Dokter</h1><div class="welcome" id="headerWelcome">Welcome: <strong id="welcomeUser">Administrator</strong><button type="button" id="adminLogout" class="btn-admin-logout">Logout</button></div></header>');
 
-        var rawNumbers = $.trim($('#numbers').val() || '');
-        var recipientCount = rawNumbers
-            ? rawNumbers.split(',').filter(function (number) { return $.trim(number) !== ''; }).length
-            : 0;
+        var $tabs = $('<div class="tabs" id="gatewayTabs" role="tablist" aria-label="Menu gateway"><button type="button" class="tab-button active" data-panel="panelData" role="tab" aria-selected="true">Data Gateway</button><button type="button" class="tab-button" data-panel="panelPairing" role="tab" aria-selected="false">Pengaturan Pairing WhatsApp</button><button type="button" class="tab-button" data-panel="panelDiagnostic" data-permission="diagnostics" role="tab" aria-selected="false">Diagnostik Gateway</button><button type="button" class="tab-button" data-panel="panelIntegration" data-permission="integration" role="tab" aria-selected="false">Integrasi Dokter</button><button type="button" class="tab-button" data-panel="panelHistory" role="tab" aria-selected="false">Riwayat Pengiriman</button></div>');
+        var $panelData = $('<section id="panelData" class="tab-panel active" role="tabpanel"><section class="panel-section"><div class="section-bar">DATA GATEWAY</div><div class="panel-content"><div class="data-fields"><div><div class="field-row"><label>Status WhatsApp:</label><div class="readonly-field accent"><span id="stateDot" class="status-square"></span><strong id="stateValue">STARTING</strong></div></div><div class="field-row"><label>Nomor Akun:</label><div class="readonly-field" id="accountNumber">-</div></div><div class="field-row"><label>Nama Akun:</label><div class="readonly-field" id="accountName">Belum terhubung</div></div><div class="field-row"><label>Port Gateway:</label><div class="readonly-field accent">3000</div></div></div><div><div class="field-row"><label>Health Check:</label><div class="readonly-field accent" id="healthValue">Memeriksa...</div></div><div class="field-row"><label>QR Pairing:</label><div class="readonly-field" id="qrStatus">Menunggu</div></div><div class="field-row"><label>Platform:</label><div class="readonly-field" id="platformValue">-</div></div><div class="field-row"><label>Terhubung sejak:</label><div class="readonly-field" id="connectedAt">-</div></div></div></div><div class="help-text text-end" id="stateHint">Memeriksa koneksi WhatsApp...</div></div></section></section>');
 
-        var $sidebar = $('<aside class="dashboard-sidebar" aria-label="Informasi aplikasi">' +
-            '<section class="sidebar-block">' +
-                '<div class="section-bar">UNIT / APLIKASI</div>' +
-                '<div class="section-body">' +
-                    '<label class="field-label">Modul aktif:</label>' +
-                    '<div class="readonly-field mb-2"><i class="bi bi-hospital"></i> Notifikasi Praktik Dokter</div>' +
-                    '<div class="side-row"><span>Instansi</span><strong>RSU Islam Klaten</strong></div>' +
-                    '<div class="side-row"><span>Kanal</span><strong>WhatsApp</strong></div>' +
-                    '<div class="side-row"><span>Fungsi</span><strong>Informasi perubahan praktik</strong></div>' +
-                '</div>' +
-            '</section>' +
-            '<section class="sidebar-block">' +
-                '<div class="section-bar">RINGKASAN ANTREAN</div>' +
-                '<div class="section-body">' +
-                    '<div class="summary-number">' + recipientCount + '</div>' +
-                    '<div class="summary-label">Nomor penerima unik pada antrean saat ini</div>' +
-                    '<div class="side-row"><span>Status data</span><strong>' + (recipientCount ? 'Ada antrean' : 'Kosong') + '</strong></div>' +
-                '</div>' +
-            '</section>' +
-            '<section class="sidebar-block">' +
-                '<div class="section-bar">PANDUAN OPERASIONAL</div>' +
-                '<div class="section-body"><ul class="sidebar-help">' +
-                    '<li>Periksa nomor penerima sebelum mengirim.</li>' +
-                    '<li>Tinjau isi pengumuman sebelum proses dimulai.</li>' +
-                    '<li>Tunggu hasil pengiriman sebelum memuat ulang halaman.</li>' +
-                '</ul></div>' +
-            '</section>' +
-            '<section class="sidebar-block">' +
-                '<div class="section-bar">PREFERENSI PENERIMA</div>' +
-                '<div class="section-body"><p class="sidebar-note mb-0"><strong>Perhatikan permintaan pasien.</strong> Permintaan berhenti berlangganan melalui kata kunci STOP harus dihormati. Riwayat pengiriman tersedia pada tabel di halaman ini.</p></div>' +
-            '</section>' +
-        '</aside>');
+        var $qrFrame = $('<div class="qr-frame" id="qrFrame"></div>');
+        var $qrPlaceholder = $('<div id="qrPlaceholder" class="qr-placeholder"><i class="bi bi-qr-code" style="display:block;font-size:42px;margin-bottom:8px;"></i>QR belum tersedia. Buat QR baru untuk memulai pairing.</div>');
+        $qrImage.attr('alt', 'QR pairing WhatsApp').css({maxWidth:'235px',display:'none',margin:'0 auto'});
+        $qrFallback.hide();
+        if ($qrImage.length) $qrFrame.append($qrImage);
+        if ($qrFallback.length) $qrFrame.append($qrFallback);
+        $qrFrame.append($qrPlaceholder);
+        if (!$waPanel.length) $waPanel = $('<div id="waConnectionPanel" class="wa-status-panel"></div>');
 
-        var $main = $('<main class="main-panel"></main>');
-        var $shell = $('<div class="app-shell"></div>');
-        var $modal = $('#qrModal').detach();
-        var $footer = $('body > footer').first().detach();
+        var $qrInfo = $('<div class="qr-info"><div class="section-bar">STATUS PAIRING</div><div class="side-row"><span>Status QR</span><strong id="qrStatusText">Menunggu</strong></div><div class="side-row"><span>Nomor WhatsApp</span><strong id="qrAccountNumber">-</strong></div><p class="help-text mt-2">Buka WhatsApp → Perangkat tertaut → Tautkan perangkat, kemudian pindai QR di sebelah kiri.</p><button type="button" id="btnScanWA" class="btn-coral w-100 mt-2"><i class="bi bi-qr-code-scan me-1"></i> Scan / Refresh QR</button><button type="button" id="getQr" class="btn-outline-soft w-100 mt-2"><i class="bi bi-eye me-1"></i> Ambil QR</button><button type="button" id="newQr" class="btn-coral w-100 mt-2"><i class="bi bi-arrow-repeat me-1"></i> Buat QR Baru</button></div>');
+        $qrInfo.append($waPanel);
 
+        var $panelPairing = $('<section id="panelPairing" class="tab-panel" role="tabpanel"><section class="panel-section"><div class="section-bar">B. PENGATURAN PAIRING WHATSAPP</div><div class="panel-content"><div class="pairing-fields"><div class="field-row"><label>Status koneksi WhatsApp:</label><div class="readonly-field" id="pairingState">Menunggu...</div></div><div class="field-row"><label>Status QR pairing:</label><div class="readonly-field" id="pairingQrState">Belum tersedia</div></div><div class="field-row"><label>QR terakhir dibuat:</label><div class="readonly-field" id="lastQrShort">-</div></div><div class="field-row"><label>Nama akun tertaut:</label><div class="readonly-field" id="pairingAccount">Belum terhubung</div></div></div></div></section><section class="panel-section"><div class="section-bar">QR CODE WHATSAPP</div><div class="panel-content"><div class="qr-layout" id="qrLayout"></div><p class="help-text">Restart mempertahankan sesi tersimpan. Logout &amp; Ganti Nomor menghapus sesi lama sehingga QR baru perlu dipindai.</p></div></section><section class="panel-section"><div class="section-bar">TINDAKAN</div><div class="panel-content"><div class="action-row"><div class="action-cell"><div class="action-title">Restart Koneksi WhatsApp:</div><p class="help-text">Inisialisasi ulang client tanpa menghapus sesi tersimpan.</p><button type="button" id="restart" class="btn-green w-100"><i class="bi bi-arrow-clockwise me-1"></i> Restart WhatsApp</button></div><div class="action-cell"><div class="action-title">Logout &amp; Ganti Nomor:</div><p class="help-text">Hapus sesi saat ini, kemudian scan QR dengan nomor pengganti.</p><button type="button" id="switch" class="btn-red w-100"><i class="bi bi-box-arrow-right me-1"></i> Logout &amp; Ganti Nomor</button></div></div></div></section></section>');
+        $panelPairing.find('#qrLayout').append($qrFrame).append($qrInfo);
+
+        var $panelDiagnostic = $('<section id="panelDiagnostic" class="tab-panel" role="tabpanel"><section class="panel-section"><div class="section-bar">MASALAH / ERROR GATEWAY</div><div class="panel-content"><div class="error-field"><strong id="lastError">Tidak ada error.</strong></div><div class="help-text mt-2">Informasi berasal dari status runtime WhatsApp Gateway. Periksa log Node.js bila terjadi gangguan.</div></div></section><section class="panel-section"><div class="section-bar">DIAGNOSTIK KONEKSI</div><div class="panel-content"><div class="diagnostic-grid"><div class="field-row"><label>QR terakhir:</label><div class="readonly-field" id="lastQr">-</div></div><div class="field-row"><label>Terhubung sejak:</label><div class="readonly-field" id="diagnosticConnectedAt">-</div></div><div class="field-row"><label>Alasan terputus:</label><div class="readonly-field" id="disconnectReason">-</div></div><div class="field-row"><label>Health check:</label><div class="readonly-field" id="diagnosticHealth">-</div></div></div><button type="button" id="refreshDiagnostic" class="btn-coral mt-2"><i class="bi bi-arrow-clockwise me-1"></i> Refresh Diagnostik</button><div class="section-bar mt-3">RIWAYAT EVENT KONEKSI</div><ul id="diagnosticEvents" class="diagnostic-events"><li>Menunggu event dari gateway...</li></ul></div></section></section>');
+
+        var $panelIntegration = $('<section id="panelIntegration" class="tab-panel" role="tabpanel"></section>');
+        if ($notices.length) $panelIntegration.append($('<div class="notice-stack"></div>').append($notices));
+        $panelIntegration.append($('<section class="panel-section"><div class="section-bar">INTEGRASI NOTIFIKASI PRAKTIK DOKTER</div><div class="panel-content"><div class="field-row mb-2"><label>Endpoint pengiriman:</label><div class="readonly-field" id="sendEndpoint">-</div></div><div class="field-row mb-2"><label>Metode:</label><div class="readonly-field">POST · application/json</div></div><div class="field-row mb-2"><label>Parameter:</label><div class="readonly-field">numbers, message, event_key</div></div><div class="integration-code" id="sendPayloadExample">{\\n  "numbers": "081234567890",\\n  "message": "Pengumuman perubahan jadwal praktik dokter",\\n  "event_key": "kunci-event"\\n}</div><div class="d-flex flex-wrap gap-2 mt-2"><a href="index_kontrol.php" class="btn-coral"><i class="bi bi-calendar-check me-1"></i> Modul Kontrol Pasien</a></div><div class="info-note mt-2">Form asli tetap memakai antrean PHP, kebijakan penerima, endpoint pengiriman dan database riwayat aplikasi.</div></div></section><section class="panel-section"><div class="section-bar">UJI COBA KIRIM WHATSAPP</div><div class="panel-content"><form id="testSendForm"><div class="field-row"><label for="testSendNumber">Nomor WhatsApp Tujuan:</label><input id="testSendNumber" class="form-control" type="text" placeholder="Contoh: 081234567890" required></div><div class="field-row"><label for="testSendMessage">Pesan Teks:</label><textarea id="testSendMessage" class="form-control" rows="3" placeholder="Tulis pesan uji coba..." required></textarea></div><div class="d-flex justify-content-end mt-2"><button type="submit" class="btn-coral"><i class="bi bi-send me-1"></i> Kirim Uji Coba</button></div></form><p class="help-text">Fitur ini hanya tersedia bagi administrator EDP.</p></div></section>'));
+        if ($sendCard.length) $panelIntegration.append($sendCard);
+
+        var $panelHistory = $('<section id="panelHistory" class="tab-panel" role="tabpanel"><section class="panel-section"><div class="section-bar">RIWAYAT PENGIRIMAN NOTIFIKASI PRAKTIK DOKTER</div><div class="panel-content"><div class="history-toolbar"><div><strong>Aktivitas Pengiriman Notifikasi</strong><p class="help-text mb-0">Sumber data dan filter menggunakan riwayat database asli IJIN DOKTER.</p></div><button type="button" id="refreshHistory" class="btn-coral"><i class="bi bi-arrow-clockwise me-1"></i> Refresh Riwayat</button></div></div></section></section>');
+        if ($filterPanel.length) $panelHistory.find('.panel-content').append($filterPanel);
+        if ($tableWrapper.length) $panelHistory.find('.panel-content').append($tableWrapper);
+
+        var $tabs = $('<div class="tabs" id="gatewayTabs" role="tablist" aria-label="Menu gateway"><button type="button" class="tab-button active" data-panel="panelData" role="tab" aria-selected="true">Data Gateway</button><button type="button" class="tab-button" data-panel="panelPairing" role="tab" aria-selected="false">Pengaturan Pairing WhatsApp</button><button type="button" class="tab-button" data-panel="panelDiagnostic" data-permission="diagnostics" role="tab" aria-selected="false">Diagnostik Gateway</button><button type="button" class="tab-button" data-panel="panelIntegration" data-permission="integration" role="tab" aria-selected="false">Integrasi Dokter</button><button type="button" class="tab-button" data-panel="panelHistory" role="tab" aria-selected="false">Riwayat Pengiriman</button></div>');
+        var $sidebar = $('<aside class="sidebar"></aside>').append(
+            $('<section class="sidebar-block"><div class="section-bar">UNIT / GATEWAY</div><div class="section-body"><label class="field-label">Gateway aktif:</label><div class="readonly-field mb-2"><i class="bi bi-hospital"></i> Notifikasi Praktik Dokter RSUIK</div><div class="side-row"><span>Alamat server</span><strong id="serverAddress">-</strong></div><div class="side-row"><span>Port gateway</span><strong>3000</strong></div><button type="button" id="refreshSide" class="btn-coral mt-2"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button></div></section>'),
+            $('<section class="sidebar-block"><div class="section-bar">LIST STATUS GATEWAY</div><div class="section-body p-0"><table class="status-table"><tbody><tr><td><span class="status-square ready"></span> READY — Siap mengirim</td></tr><tr><td><span class="status-square qr"></span> QR — Menunggu pairing</td></tr><tr><td><span class="status-square warn"></span> STARTING — Inisialisasi</td></tr><tr><td><span class="status-square bad"></span> ERROR / DISCONNECTED</td></tr></tbody></table><div class="px-2 py-1"><div class="side-row"><span>Status aktual</span><strong id="sideState">Memeriksa...</strong></div><div class="side-row"><span>Health check</span><strong id="sideHealth">-</strong></div></div></div></section>'),
+            $('<section class="sidebar-block"><div class="section-bar">AKUN WHATSAPP</div><div class="section-body"><div class="side-row"><span>Nomor</span><strong id="sideNumber">Belum terhubung</strong></div><div class="side-row"><span>Nama akun</span><strong id="sideName">-</strong></div><div class="side-row"><span>Platform</span><strong id="sidePlatform">-</strong></div></div></section>')
+        );
+        var $main = $('<main class="main-panel"></main>').append($tabs, $panelData, $panelPairing, $panelDiagnostic, $panelIntegration, $panelHistory);
+        var $workspace = $('<div class="workspace"></div>').append($sidebar, $main);
+        var $header = $('<header class="topbar"><h1 class="page-title" id="pageTitle">WhatsApp Gateway Izin Dokter</h1><div class="welcome" id="headerWelcome">Welcome: <strong id="welcomeUser">Administrator</strong><button type="button" id="adminLogout" class="btn-admin-logout">Logout</button></div></header>');
+        var $footer = $('<footer class="dashboard-footer"><span>Copyright © ' + new Date().getFullYear() + ' · Tim IT RSU Islam Klaten</span><span>WhatsApp Gateway Izin Dokter · Node.js · Port 3000</span></footer>');
+        var $dashboard = $('<section id="dashboardArea" class="hidden"></section>').append($header, $('<div class="content-wrap"></div>').append($workspace), $footer);
+        $shell.append($login, $dashboard);
         $body.prepend($shell);
-        $shell.append($nav).append($page);
 
-        var $originalContent = $page.children().detach();
-        var $workspace = $('<div class="workspace-layout"></div>');
-        $workspace.append($sidebar).append($main);
-        $page.append($workspace);
-        $main.append($originalContent);
-
-        var $notices = $main.children('.info-banner');
-        if ($notices.length) {
-            $notices.wrapAll('<div class="notice-stack"></div>');
-        }
-
-        var $brandTitle = $nav.find('.navbar-brand > div').last().contents().filter(function () {
-            return this.nodeType === 3 && $.trim(this.nodeValue) !== '';
-        }).first();
-        if ($brandTitle.length) {
-            $brandTitle[0].nodeValue = ' Notifikasi Praktik Dokter ';
-        }
-
-        var $brandSub = $nav.find('.brand-sub');
-        if ($brandSub.length) {
-            $brandSub.text('RSU Islam Klaten · Notifikasi Praktik Dokter');
-        }
-
-        if ($modal.length) {
-            $shell.append($modal);
-        }
-        if ($footer.length) {
-            $shell.append($footer);
-        }
+        var host = window.location.hostname || '192.168.0.93';
+        $('#serverAddress').text(host);
+        $('#sendEndpoint').text(window.location.protocol + '//' + host + ':3000/send');
     })();
-
 
     var tableInitialized = false;
     var table;
