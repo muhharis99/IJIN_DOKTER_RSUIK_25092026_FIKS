@@ -4,9 +4,8 @@
  * Run once after pulling main:
  *   node migrate-db-env.js
  *
- * The original DB connection is read from the known legacy server.js revision.
- * The password is written only to the local ignored .env file and is never
- * printed or committed.
+ * Reads the original DB connection from a known legacy server.js revision.
+ * Writes the value only to the local ignored .env file and never prints it.
  */
 var fs = require('fs');
 var path = require('path');
@@ -19,7 +18,13 @@ var currentEnv = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
 
 var existingPassword = currentEnv.match(/^\s*WA_DB_PASSWORD\s*=\s*(.*)\s*$/m);
 var existingValue = existingPassword ? String(existingPassword[1]).trim() : '';
-var normalizedExistingValue = existingValue.replace(/^(['"])(.*)\\1$/, '$2').trim();
+var normalizedExistingValue = existingValue;
+if (
+  (normalizedExistingValue.charAt(0) === '"' && normalizedExistingValue.slice(-1) === '"') ||
+  (normalizedExistingValue.charAt(0) === "'" && normalizedExistingValue.slice(-1) === "'")
+) {
+  normalizedExistingValue = normalizedExistingValue.slice(1, -1).trim();
+}
 var isPlaceholder = !normalizedExistingValue ||
   /^(REPLACE_WITH|CHANGE_ME|YOUR_PASSWORD)/i.test(normalizedExistingValue);
 
@@ -45,7 +50,9 @@ try {
 }
 
 var poolBlock = previousSource.match(/mysql\.createPool\s*\(\s*\{[\s\S]*?\}\s*\)/);
-var passwordMatch = poolBlock && poolBlock[0].match(/password\s*:\s*(['"])([\s\S]*?)\1/);
+var passwordMatch = poolBlock && poolBlock[0].match(
+  /password\s*:\s*(?:process\.env\.[A-Za-z0-9_]+\s*\|\|\s*)?(['"])([\s\S]*?)\1/
+);
 if (!passwordMatch || !passwordMatch[2]) {
   console.error('Password database lama tidak ditemukan. Isi WA_DB_PASSWORD secara manual di .env.');
   process.exit(1);
