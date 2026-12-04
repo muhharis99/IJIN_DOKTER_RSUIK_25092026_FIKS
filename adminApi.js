@@ -265,11 +265,14 @@ module.exports = function registerAdminApi(app, options) {
 
     try {
       var result = await gateway.sendMessage(number, message, 'ADMIN-TEST');
+      var resultRows = Array.isArray(result) ? result : [];
+      var sentCount = resultRows.filter(function (row) { return Number(row.status) === 1; }).length;
+      var allSent = resultRows.length > 0 && sentCount === resultRows.length;
       noCache(res);
-      return res.json({
-        success: true,
-        message: 'Permintaan uji coba selesai.',
-        data: result
+      return res.status(allSent ? 200 : 207).json({
+        success: allSent,
+        message: allSent ? 'Uji coba berhasil dikirim.' : 'Pengiriman uji coba selesai, tetapi ada pesan gagal atau ditahan.',
+        data: resultRows
       });
     } catch (error) {
       var statusCode = error.code === 'SEND_IN_PROGRESS' ? 409 : 400;
