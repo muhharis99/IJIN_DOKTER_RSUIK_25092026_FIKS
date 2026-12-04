@@ -72,6 +72,13 @@ $(document).ready(function () {
             $notices.wrapAll('<div class="notice-stack"></div>');
         }
 
+        var $brandTitle = $nav.find('.navbar-brand').contents().filter(function () {
+            return this.nodeType === 3 && $.trim(this.nodeValue) !== '';
+        }).first();
+        if ($brandTitle.length) {
+            $brandTitle[0].nodeValue = ' Notifikasi Praktik Dokter ';
+        }
+
         var $brandSub = $nav.find('.brand-sub');
         if ($brandSub.length) {
             $brandSub.text('RSU Islam Klaten · Notifikasi Praktik Dokter');
