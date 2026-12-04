@@ -1,13 +1,11 @@
 <?php
-$host = '192.168.0.33';
-$user = 'admin';
-$password = 'admin3dp';
-$database = 'rme';
-
-$conn = mysqli_connect($host, $user, $password, $database);
-
-if (!$conn) {
-    die("Koneksi gagal: " . mysqli_connect_error());
+require_once __DIR__ . '/php/bootstrap.php';
+rsuik_require_admin();
+try {
+    $conn = rsuik_db_connect('rme');
+} catch (Throwable $error) {
+    http_response_code(503);
+    exit('Database kontrol pasien tidak tersedia. Periksa konfigurasi server.');
 }
 
 // Tanggal hari ini

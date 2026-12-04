@@ -1,11 +1,12 @@
 <?php
-$host     = '192.168.0.33';
-$user     = 'admin';
-$password = 'admin3dp';
-$database = 'rsiklaten';
-
-$conn = mysqli_connect($host, $user, $password, $database);
-if (!$conn) die("Koneksi gagal: " . mysqli_connect_error());
+require_once __DIR__ . '/php/bootstrap.php';
+rsuik_require_admin();
+try {
+    $conn = rsuik_db_connect();
+} catch (Throwable $error) {
+    http_response_code(503);
+    exit('Database laporan tidak tersedia. Periksa konfigurasi server.');
+}
 
 if (!empty($_POST['ajax_laporan'])) {
     $tglLaporan = mysqli_real_escape_string($conn, $_POST['tgl_laporan']);
@@ -557,7 +558,7 @@ _Ramah, Amanah, Profesional, Islami_ (RAPI)</textarea>
                 </thead>
                 <tbody>
                     <?php
-                    $koneksi = mysqli_connect('192.168.0.33', 'admin', 'admin3dp', 'rsiklaten');
+                    $koneksi = rsuik_db_connect();
                     if (mysqli_connect_errno()) { echo "Failed to connect: " . mysqli_connect_error(); exit(); }
                     $qRiwayat = "SELECT batal_praktek_detil_wa.no_reg, batal_praktek_detil_wa.no_hp,
                                         batal_praktek_detil_wa.nama_pasien, batal_praktek_detil_wa.pesan,
