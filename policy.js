@@ -177,41 +177,41 @@ function createPolicyStore(pool) {
     `, [noHp, source]);
   }
 
-  async function recordInbound(message, client) {
-    if (!message || !message.from || !String(message.from).endsWith('@c.us')) return;
+  async function recordInbound(message, replyHandler) {
+    if (!message || !message.from) return;
 
     const noHp = normalizeNumber(String(message.from).split('@')[0]);
     if (!noHp) return;
 
-    const body = cleanBody(message.body);
-    // Simpan timestamp inbound saja; jangan menyimpan isi chat pasien.
+    const body = cleanBody(message.body || (message.text && message.text.body) || '');
     await upsertInbound(noHp, null);
+
+    const reply = async function (text) {
+      if (typeof replyHandler === 'function') return replyHandler(noHp, text);
+      if (replyHandler && typeof replyHandler.sendMessage === 'function' && String(message.from).endsWith('@c.us')) {
+        return replyHandler.sendMessage(message.from, text);
+      }
+    };
 
     if (OPT_OUT_WORDS.has(body)) {
       await setOptOut(noHp, 'whatsapp_keyword:' + body);
       try {
-        await client.sendMessage(
-          message.from,
-          'Permintaan berhenti diterima. Notifikasi WhatsApp dari RSU Islam Klaten telah dinonaktifkan. Untuk menerima kembali, kirim pesan: DAFTAR.'
-        );
+        await reply('Permintaan berhenti diterima. Notifikasi WhatsApp layanan perubahan jadwal praktik dari RSU Islam Klaten telah dinonaktifkan. Untuk mengaktifkan kembali, kirim: DAFTAR.');
       } catch (err) {
-        console.warn('⚠️ Gagal mengirim konfirmasi opt-out ke', maskNumber(noHp), err.message);
+        console.warn('Gagal mengirim konfirmasi opt-out ke', maskNumber(noHp), err.message);
       }
-      console.log('🛑 OPT-OUT:', maskNumber(noHp));
+      console.log('OPT-OUT:', maskNumber(noHp));
       return;
     }
 
     if (OPT_IN_WORDS.has(body)) {
       await setOptIn(noHp, 'whatsapp_keyword:' + body);
       try {
-        await client.sendMessage(
-          message.from,
-          'Permintaan diterima. Anda telah menyetujui menerima notifikasi layanan dari RSU Islam Klaten melalui WhatsApp. Untuk berhenti kapan saja, balas STOP.'
-        );
+        await reply('Terima kasih. Anda telah menyetujui menerima notifikasi perubahan jadwal praktik dokter dari RSU Islam Klaten melalui WhatsApp. Persetujuan ini khusus untuk notifikasi layanan tersebut. Untuk berhenti kapan saja, balas STOP.');
       } catch (err) {
-        console.warn('⚠️ Gagal mengirim konfirmasi opt-in ke', maskNumber(noHp), err.message);
+        console.warn('Gagal mengirim konfirmasi opt-in ke', maskNumber(noHp), err.message);
       }
-      console.log('✅ OPT-IN:', maskNumber(noHp));
+      console.log('OPT-IN:', maskNumber(noHp));
     }
   }
 
@@ -229,8 +229,11 @@ function createPolicyStore(pool) {
       return { allowed: false, status: 4, reason: 'opted_out' };
     }
 
-    // Service notifications are sent without requiring the recipient to reply DAFTAR.
-    // Explicit STOP requests remain blocked by the opt-out check above.
+    // A saved phone number is not consent. Require a positive WhatsApp opt-in.
+    if (!consent || Number(consent.service_opt_in) !== 1) {
+      return { allowed: false, status: 3, reason: 'explicit_opt_in_required' };
+    }
+
 
     const dailyRows = await query(
       pool,

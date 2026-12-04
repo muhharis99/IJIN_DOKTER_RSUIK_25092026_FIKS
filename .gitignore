@@ -1,6 +1,12 @@
 .env
 .env.*
 !.env.example
+tokens/
 .wwebjs_auth/
 qr_code.png
+*.log
+npm-debug.log*
 node_modules/
+.DS_Store
+Thumbs.db
+.vscode/
