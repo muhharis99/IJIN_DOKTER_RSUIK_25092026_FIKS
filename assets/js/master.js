@@ -458,14 +458,27 @@ $(document).ready(function () {
         $('#password').val('');
     }
 
+    /* LAB-style tab navigation: enforce role permissions and keep panel visibility synchronized. */
+    function applyDashboardTabPermissions() {
+        var permissions = currentAdmin && currentAdmin.permissions ? currentAdmin.permissions : {};
+        $('[data-permission="diagnostics"]').toggle(permissions.diagnostics === true);
+        $('[data-permission="integration"]').toggle(permissions.integration === true);
+        $('#gatewayTabs .tab-button').each(function () {
+            var permission = $(this).attr('data-permission');
+            var allowed = !permission || permissions[permission] === true;
+            $(this).prop('hidden', !allowed).attr('aria-hidden', allowed ? 'false' : 'true');
+        });
+    }
+
     function activateDashboardTab(panelId) {
         var $tab = $('#gatewayTabs [data-panel="' + panelId + '"]');
         if (!$tab.length || !$tab.is(':visible')) return;
 
+        if ($tab.prop('hidden')) return;
         $('#gatewayTabs .tab-button').removeClass('active').attr('aria-selected', 'false');
         $tab.addClass('active').attr('aria-selected', 'true');
-        $('.main-panel .tab-panel').removeClass('active');
-        $('#' + panelId).addClass('active');
+        $('.main-panel .tab-panel').removeClass('active').attr('hidden', true);
+        $('#' + panelId).addClass('active').removeAttr('hidden');
 
         if (panelId === 'panelPairing') loadGatewayQr();
         if (panelId === 'panelHistory' && !tableInitialized) initDataTable();
@@ -481,9 +494,7 @@ $(document).ready(function () {
         $('#dashboardArea').removeClass('hidden');
         $('#welcomeUser').text(currentAdmin.username || 'Administrator');
 
-        var permissions = currentAdmin.permissions || {};
-        $('[data-permission="diagnostics"]').toggle(permissions.diagnostics === true);
-        $('[data-permission="integration"]').toggle(permissions.integration === true);
+        applyDashboardTabPermissions();
 
         refreshGatewayDashboard();
         activateDashboardTab('panelData');
