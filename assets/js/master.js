@@ -351,177 +351,316 @@ $(document).ready(function () {
         $('#cancelEdit').hide();
     });
 
-    var waStatusPollTimer = null;
-    var waStatusRequestInFlight = false;
-    var waStatusUrl = 'http://192.168.0.93:3000/status';
+    var adminApiBase = 'http://192.168.0.93:3000';
+    var adminTokenKey = 'ijin_doctor_gateway_token';
+    var adminToken = sessionStorage.getItem(adminTokenKey) || '';
+    var currentAdmin = null;
+    var dashboardStatusTimer = null;
+    var dashboardRequestBusy = false;
 
-    function renderWhatsAppConnectionStatus(status) {
-        var phase = String(status.phase || 'starting');
-        var phaseUi = {
-            starting:      { badge: 'MEMULAI', className: 'starting', icon: 'bi-hourglass-split text-muted' },
-            connecting:    { badge: 'MENGHUBUNGKAN', className: 'loading', icon: 'bi-arrow-repeat text-primary' },
-            qr_required:   { badge: 'MENUNGGU SCAN QR', className: 'warning', icon: 'bi-qr-code-scan text-warning' },
-            loading:       { badge: 'MEMUAT', className: 'loading', icon: 'bi-arrow-repeat text-primary' },
-            authenticated: { badge: 'AUTENTIKASI', className: 'syncing', icon: 'bi-shield-check text-warning' },
-            syncing:       { badge: 'SINKRONISASI', className: 'syncing', icon: 'bi-arrow-repeat text-warning' },
-            ready:         { badge: 'SIAP DIGUNAKAN', className: 'ready', icon: 'bi-check-circle-fill text-success' },
-            disconnected:  { badge: 'TERPUTUS', className: 'disconnected', icon: 'bi-wifi-off text-danger' },
-            error:         { badge: 'ERROR', className: 'error', icon: 'bi-exclamation-triangle-fill text-danger' }
-        };
-        var ui = phaseUi[phase] || phaseUi.starting;
-        var badge = document.getElementById('waStatusBadge');
-        var icon = document.getElementById('waStatusIcon');
-        var message = document.getElementById('waStatusMessage');
-        var meta = document.getElementById('waStatusMeta');
-        var progressWrap = document.getElementById('waProgressWrap');
-        var progressBar = document.getElementById('waProgressBar');
-        var progressText = document.getElementById('waProgressText');
-        var eventsList = document.getElementById('waConnectionEvents');
-        var updated = document.getElementById('waStatusUpdated');
-
-        if (!badge || !icon || !message || !meta || !eventsList) return;
-
-        badge.textContent = ui.badge;
-        badge.className = 'wa-status-badge ' + ui.className;
-        icon.className = 'bi ' + ui.icon;
-        message.textContent = status.label || 'Menunggu status koneksi WhatsApp...';
-
-        var metaParts = [];
-        if (status.state) metaParts.push('State: ' + status.state);
-        if (status.webVersion) metaParts.push('WhatsApp Web: ' + status.webVersion);
-        else if (phase !== 'ready') metaParts.push('Versi WhatsApp Web: menunggu READY');
-        meta.textContent = metaParts.join(' · ') || 'Menunggu informasi koneksi dari gateway.';
-
-        var hasProgress = phase !== 'ready' &&
-            status.loadingPercent !== null &&
-            status.loadingPercent !== undefined &&
-            status.loadingPercent !== '' &&
-            Number.isFinite(Number(status.loadingPercent));
-        if (progressWrap) {
-            progressWrap.style.display = hasProgress ? 'block' : 'none';
-        }
-        if (hasProgress && progressBar && progressText) {
-            var percent = Math.max(0, Math.min(100, Number(status.loadingPercent)));
-            progressBar.style.width = percent + '%';
-            progressText.textContent = 'Progres pemuatan WhatsApp: ' + percent + '%' +
-                (status.loadingMessage ? ' · ' + status.loadingMessage : '');
-        }
-
-        eventsList.textContent = '';
-        var events = Array.isArray(status.events) ? status.events : [];
-        if (!events.length) {
-            events = [{ label: message.textContent, type: phase === 'ready' ? 'success' : 'info', at: status.updatedAt }];
-        }
-        var eventIcons = {
-            success: 'bi-check-circle-fill text-success',
-            warning: 'bi-exclamation-circle-fill text-warning',
-            error: 'bi-x-circle-fill text-danger',
-            info: 'bi-info-circle-fill text-primary'
-        };
-
-        events.forEach(function (event) {
-            var li = document.createElement('li');
-            var time = document.createElement('span');
-            var eventIcon = document.createElement('i');
-            var label = document.createElement('span');
-            var date = event.at ? new Date(event.at) : null;
-
-            time.className = 'wa-status-event-time';
-            time.textContent = date && !Number.isNaN(date.getTime())
-                ? date.toLocaleTimeString('id-ID', { hour12: false })
-                : '--:--:--';
-            eventIcon.className = 'wa-status-event-icon bi ' +
-                (eventIcons[event.type] || eventIcons.info);
-            label.textContent = event.label || 'Status diperbarui';
-            li.appendChild(time);
-            li.appendChild(eventIcon);
-            li.appendChild(label);
-            eventsList.appendChild(li);
-        });
-
-        if (updated) {
-            var updateDate = status.updatedAt ? new Date(status.updatedAt) : null;
-            updated.textContent = updateDate && !Number.isNaN(updateDate.getTime())
-                ? 'Diperbarui ' + updateDate.toLocaleTimeString('id-ID', { hour12: false })
-                : '';
-        }
-    }
-
-    function loadWhatsAppConnectionStatus() {
-        if (waStatusRequestInFlight) return;
-        waStatusRequestInFlight = true;
-
-        $.ajax({
-            url: waStatusUrl,
-            method: 'GET',
+    function adminRequest(method, path, data) {
+        var options = {
+            url: adminApiBase + path,
+            method: method,
             dataType: 'json',
             cache: false,
-            timeout: 5000
-        }).done(function (status) {
-            if (status && status.success) {
-                renderWhatsAppConnectionStatus(status);
-            } else {
-                showWhatsAppStatusUnavailable();
-            }
-        }).fail(function () {
-            showWhatsAppStatusUnavailable();
-        }).always(function () {
-            waStatusRequestInFlight = false;
+            timeout: 15000,
+            headers: {}
+        };
+        if (adminToken) options.headers.Authorization = 'Bearer ' + adminToken;
+        if (data !== undefined) {
+            options.contentType = 'application/json';
+            options.data = JSON.stringify(data);
+        }
+        return $.ajax(options);
+    }
+
+    function setLoginMode() {
+        currentAdmin = null;
+        adminToken = '';
+        sessionStorage.removeItem(adminTokenKey);
+        if (dashboardStatusTimer) {
+            window.clearInterval(dashboardStatusTimer);
+            dashboardStatusTimer = null;
+        }
+        $('.app-shell').removeClass('dashboard-mode').addClass('login-mode');
+        $('#loginArea').removeClass('hidden');
+        $('#dashboardArea').addClass('hidden');
+        $('#loginError').text('');
+        $('#password').val('');
+    }
+
+    function activateDashboardTab(panelId) {
+        var $tab = $('#gatewayTabs [data-panel="' + panelId + '"]');
+        if (!$tab.length || !$tab.is(':visible')) return;
+
+        $('#gatewayTabs .tab-button').removeClass('active').attr('aria-selected', 'false');
+        $tab.addClass('active').attr('aria-selected', 'true');
+        $('.main-panel .tab-panel').removeClass('active');
+        $('#' + panelId).addClass('active');
+
+        if (panelId === 'panelPairing') loadGatewayQr();
+        if (panelId === 'panelHistory' && !tableInitialized) initDataTable();
+        if (panelId === 'panelHistory' && tableInitialized && table) table.ajax.reload(null, false);
+        if (panelId === 'panelDiagnostic') refreshGatewayDashboard();
+        if (panelId === 'panelIntegration') $('#sendEndpoint').text(adminApiBase + '/send');
+    }
+
+    function openDashboard(admin) {
+        currentAdmin = admin || {};
+        $('.app-shell').removeClass('login-mode').addClass('dashboard-mode');
+        $('#loginArea').addClass('hidden');
+        $('#dashboardArea').removeClass('hidden');
+        $('#welcomeUser').text(currentAdmin.username || 'Administrator');
+
+        var permissions = currentAdmin.permissions || {};
+        $('[data-permission="diagnostics"]').toggle(permissions.diagnostics === true);
+        $('[data-permission="integration"]').toggle(permissions.integration === true);
+
+        refreshGatewayDashboard();
+        activateDashboardTab('panelData');
+
+        if (dashboardStatusTimer) window.clearInterval(dashboardStatusTimer);
+        dashboardStatusTimer = window.setInterval(refreshGatewayDashboard, 3000);
+    }
+
+    function valueOrDash(value) {
+        return value === null || value === undefined || value === '' ? '-' : String(value);
+    }
+
+    function formatGatewayDate(value) {
+        if (!value) return '-';
+        var date = new Date(value);
+        if (Number.isNaN(date.getTime())) return String(value);
+        return date.toLocaleString('id-ID', { hour12: false });
+    }
+
+    function renderGatewayStatus(status) {
+        if (!status) return;
+        var phase = String(status.phase || status.state || 'starting').toLowerCase();
+        var label = status.label || status.state || phase.toUpperCase();
+        var ready = status.ready === true || phase === 'ready' || phase === 'connected';
+        var account = status.account || {};
+        var number = account.number ? '+' + String(account.number) : '-';
+        var name = account.name || '-';
+        var platform = account.platform || status.webVersion || '-';
+        var stateLabel = ready ? 'READY' : (status.state || phase.toUpperCase());
+
+        $('#sideState, #stateValue').text(stateLabel);
+        $('#accountNumber, #sideNumber').text(number);
+        $('#accountName, #sideName').text(name);
+        $('#platformValue, #sidePlatform').text(platform);
+        $('#connectedAt, #diagnosticConnectedAt').text(formatGatewayDate(status.connectedAt));
+        $('#qrStatus, #pairingQrState, #qrStatusText').text(status.qrAvailable ? 'QR tersedia' : (ready ? 'WhatsApp terhubung' : 'Menunggu'));
+        $('#pairingState').text(label);
+        $('#pairingAccount').text(name);
+        $('#qrAccountNumber').text(number);
+        $('#lastQr, #lastQrShort').text(formatGatewayDate(status.lastQrAt));
+        $('#disconnectReason').text(valueOrDash(status.lastDisconnectReason));
+        $('#lastError').text(valueOrDash(status.lastError || (phase === 'error' ? label : 'Tidak ada error.')));
+        $('#stateHint').text(ready ? 'WhatsApp siap mengirim notifikasi praktik dokter.' : label);
+
+        $('#stateDot').removeClass('ready qr warn bad');
+        if (ready) $('#stateDot').addClass('ready');
+        else if (status.qrAvailable || phase.indexOf('qr') >= 0) $('#stateDot').addClass('qr');
+        else if (phase === 'error' || phase === 'disconnected') $('#stateDot').addClass('bad');
+        else $('#stateDot').addClass('warn');
+
+        if (ready) {
+            $('#qrImage').hide();
+            $('#qrPlaceholder').show().text('WhatsApp sudah terhubung dan siap digunakan.');
+        } else if (status.qrAvailable) {
+            $('#qrPlaceholder').hide();
+        }
+
+        var $events = $('#diagnosticEvents').empty();
+        var events = Array.isArray(status.events) ? status.events : [];
+        if (!events.length) $events.append('<li>Belum ada event koneksi.</li>');
+        events.slice().reverse().forEach(function (event) {
+            var $row = $('<li></li>');
+            $('<span class="event-time"></span>').text(formatGatewayDate(event.at)).appendTo($row);
+            $('<span></span>').text(event.label || 'Status diperbarui').appendTo($row);
+            $events.append($row);
         });
     }
 
-    function showWhatsAppStatusUnavailable() {
-        var badge = document.getElementById('waStatusBadge');
-        var icon = document.getElementById('waStatusIcon');
-        var message = document.getElementById('waStatusMessage');
-        var meta = document.getElementById('waStatusMeta');
-        if (badge) {
-            badge.textContent = 'GATEWAY TIDAK TERJANGKAU';
-            badge.className = 'wa-status-badge error';
-        }
-        if (icon) icon.className = 'bi bi-wifi-off text-danger';
-        if (message) message.textContent = 'Status koneksi belum bisa dibaca dari server gateway.';
-        if (meta) meta.textContent = 'Pastikan Node.js berjalan dan alamat gateway port 3000 dapat diakses.';
+    function loadGatewayHealth() {
+        return adminRequest('GET', '/admin/api/health').done(function (result) {
+            var health = result.database === 'up' ? 'READY' : (result.database || 'ERROR').toUpperCase();
+            $('#healthValue, #sideHealth, #diagnosticHealth').text(health);
+        }).fail(function () {
+            $('#healthValue, #sideHealth, #diagnosticHealth').text('ERROR');
+        });
     }
 
-    function startWhatsAppStatusPolling() {
-        stopWhatsAppStatusPolling();
-        loadWhatsAppConnectionStatus();
-        waStatusPollTimer = window.setInterval(loadWhatsAppConnectionStatus, 2000);
+    function refreshGatewayDashboard() {
+        if (!adminToken || dashboardRequestBusy) return;
+        dashboardRequestBusy = true;
+        adminRequest('GET', '/admin/api/status').done(function (result) {
+            if (result && result.success) renderGatewayStatus(result);
+        }).fail(function (xhr) {
+            if (xhr.status === 401) setLoginMode();
+            else $('#stateHint').text('Status gateway tidak dapat dibaca dari server.');
+        }).always(function () {
+            dashboardRequestBusy = false;
+        });
+        loadGatewayHealth();
     }
 
-    function stopWhatsAppStatusPolling() {
-        if (waStatusPollTimer) {
-            window.clearInterval(waStatusPollTimer);
-            waStatusPollTimer = null;
-        }
+    function loadGatewayQr() {
+        if (!adminToken) return;
+        adminRequest('GET', '/admin/api/qr').done(function (result) {
+            if (!result || !result.qr) return;
+            $('#qrImage').attr('src', result.qr).show();
+            $('#qrFallback, #qrPlaceholder').hide();
+            $('#qrStatus, #pairingQrState, #qrStatusText').text('QR tersedia');
+            $('#lastQr, #lastQrShort').text(formatGatewayDate(result.lastQrAt));
+        }).fail(function (xhr) {
+            $('#qrImage').hide();
+            $('#qrPlaceholder').show().text(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'QR belum tersedia. Klik Buat QR Baru.');
+        });
     }
 
-    document.getElementById('btnScanWA').addEventListener('click', function (e) {
-        e.preventDefault();
-        var qrUrl      = 'http://192.168.0.93:8049/service_wa_with_venom/qr_code.png';
-        var qrImage    = document.getElementById('qrImage');
-        var qrFallback = document.getElementById('qrFallback');
-
-        qrImage.style.display    = 'block';
-        qrFallback.style.display = 'none';
-        qrImage.src = qrUrl + '?t=' + Date.now();
-
-        qrImage.onerror = function () {
-            qrImage.style.display    = 'none';
-            qrFallback.style.display = 'block';
-        };
-
-        $('#qrModal').modal('show');
+    $('#loginForm').on('submit', function (event) {
+        event.preventDefault();
+        var $button = $('#loginButton').prop('disabled', true).text('Memeriksa...');
+        $('#loginError').text('');
+        $.ajax({
+            url: adminApiBase + '/admin/login',
+            method: 'POST',
+            dataType: 'json',
+            contentType: 'application/json',
+            data: JSON.stringify({ username: $('#username').val(), password: $('#password').val() }),
+            timeout: 15000
+        }).done(function (result) {
+            if (!result || !result.success || !result.token) {
+                $('#loginError').text(result && result.message ? result.message : 'Login gagal.');
+                return;
+            }
+            adminToken = result.token;
+            sessionStorage.setItem(adminTokenKey, adminToken);
+            openDashboard(result.admin);
+        }).fail(function (xhr) {
+            var message = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Tidak dapat login ke gateway.';
+            $('#loginError').text(message);
+        }).always(function () {
+            $button.prop('disabled', false).text('Login');
+        });
     });
 
-    $('#qrModal').on('shown.bs.modal', function () {
-        startWhatsAppStatusPolling();
+    $('#adminLogout').on('click', function () {
+        adminRequest('POST', '/admin/logout').always(setLoginMode);
     });
 
-    $('#qrModal').on('hidden.bs.modal', function () {
-        stopWhatsAppStatusPolling();
+    $('#gatewayTabs').on('click', '.tab-button', function () {
+        activateDashboardTab($(this).attr('data-panel'));
     });
+
+    $('#refreshSide, #refreshDiagnostic').on('click', function () {
+        refreshGatewayDashboard();
+    });
+
+    $('#refreshHistory').on('click', function () {
+        if (!tableInitialized) initDataTable();
+        else if (table) table.ajax.reload(null, false);
+    });
+
+    $('#btnScanWA, #getQr').on('click', function () {
+        activateDashboardTab('panelPairing');
+        loadGatewayQr();
+    });
+
+    $('#newQr').on('click', function () {
+        Swal.fire({
+            title: 'Buat QR baru?',
+            text: 'Gateway akan menyiapkan ulang proses pairing dengan sesi tersimpan.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Buat QR',
+            cancelButtonText: 'Batal'
+        }).then(function (result) {
+            if (!result.isConfirmed) return;
+            adminRequest('POST', '/admin/api/qr', {}).done(function (response) {
+                Swal.fire('Permintaan diterima', response.message || 'QR sedang disiapkan.', 'success');
+                window.setTimeout(loadGatewayQr, 1800);
+                refreshGatewayDashboard();
+            }).fail(function (xhr) {
+                Swal.fire('Gagal membuat QR', xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Operasi QR gagal.', 'error');
+            });
+        });
+    });
+
+    $('#restart').on('click', function () {
+        Swal.fire({
+            title: 'Restart WhatsApp?',
+            text: 'Sesi tersimpan akan dipertahankan. Pengiriman yang sedang berlangsung tidak dapat dihentikan.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Restart',
+            cancelButtonText: 'Batal'
+        }).then(function (result) {
+            if (!result.isConfirmed) return;
+            adminRequest('POST', '/admin/api/restart', {}).done(function (response) {
+                Swal.fire('Restart diminta', response.message || 'Gateway sedang restart.', 'success');
+                refreshGatewayDashboard();
+            }).fail(function (xhr) {
+                Swal.fire('Restart gagal', xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Tidak dapat restart.', 'error');
+            });
+        });
+    });
+
+    $('#switch').on('click', function () {
+        Swal.fire({
+            title: 'Logout & Ganti Nomor',
+            text: 'Ketik LOGOUT untuk menghapus sesi WhatsApp yang tertaut sekarang.',
+            input: 'text',
+            inputPlaceholder: 'LOGOUT',
+            showCancelButton: true,
+            confirmButtonText: 'Hapus sesi',
+            cancelButtonText: 'Batal',
+            preConfirm: function (value) {
+                if (String(value || '').trim() !== 'LOGOUT') {
+                    Swal.showValidationMessage('Ketik LOGOUT dengan benar.');
+                    return false;
+                }
+                return value;
+            }
+        }).then(function (result) {
+            if (!result.isConfirmed) return;
+            adminRequest('POST', '/admin/api/logout-account', { confirm: 'LOGOUT' }).done(function (response) {
+                Swal.fire('Sesi dihapus', response.message || 'Pindai QR untuk nomor baru.', 'success');
+                $('#qrImage').hide();
+                $('#qrPlaceholder').show().text('Scan QR dengan nomor WhatsApp pengganti.');
+                refreshGatewayDashboard();
+            }).fail(function (xhr) {
+                Swal.fire('Logout gagal', xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Tidak dapat mengganti akun.', 'error');
+            });
+        });
+    });
+
+    $('#testSendForm').on('submit', function (event) {
+        event.preventDefault();
+        adminRequest('POST', '/admin/api/test-send', {
+            number: $('#testSendNumber').val(),
+            message: $('#testSendMessage').val()
+        }).done(function (result) {
+            Swal.fire('Uji coba selesai', result.message || 'Pesan uji coba berhasil diproses.', 'success');
+            $('#testSendForm')[0].reset();
+        }).fail(function (xhr) {
+            Swal.fire('Uji coba gagal', xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Pengiriman uji coba gagal.', 'error');
+        });
+    });
+
+    $('#sendEndpoint').text(adminApiBase + '/send');
+
+    if (adminToken) {
+        adminRequest('GET', '/admin/api/session').done(function (result) {
+            if (result && result.success) openDashboard(result.admin);
+            else setLoginMode();
+        }).fail(setLoginMode);
+    } else {
+        setLoginMode();
+    }
 
     var btn = document.getElementById('backToTop');
     if (btn) {
