@@ -3,6 +3,7 @@ const qrcode = require('qrcode-terminal');
 const QRCode = require('qrcode');
 const fs = require('fs');
 const path = require('path');
+const { destroyClientSafely } = require('./clientLifecycle');
 
 let clientReady = false;
 let initializing = false;
@@ -730,11 +731,15 @@ async function replaceWhatsAppClient(options) {
           await oldClient.logout();
         } catch (logoutError) {
           console.warn('⚠️ Logout WhatsApp:', logoutError.message);
-          try { await oldClient.destroy(); } catch (_) {}
         }
-      } else {
-        await oldClient.destroy();
       }
+
+      await destroyClientSafely(oldClient, {
+        label: settings.logout ? 'logout and switch number' : 'restart WhatsApp connection',
+        destroyTimeoutMs: 8000,
+        terminateTimeoutMs: 4000,
+        killTimeoutMs: 4000
+      });
     }
 
     if (settings.logout && fs.existsSync(AUTH_PATH)) {
