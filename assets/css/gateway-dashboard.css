@@ -438,10 +438,10 @@ footer.dashboard-footer a { color: #fff; font-weight: 700; text-decoration: unde
 }
 
 
-/* LAB reference: five equal-width gateway tabs with the same color hierarchy. */
+/* Six dashboard menus: equal-width tabs with the LAB color hierarchy. */
 .tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 2px;
   align-items: stretch;
   margin: 0 0 10px;
@@ -498,7 +498,7 @@ footer.dashboard-footer a { color: #fff; font-weight: 700; text-decoration: unde
 .tab-panel.active { display: block; }
 @media (max-width: 680px) {
   .tabs {
-    grid-template-columns: repeat(5, minmax(130px, 1fr));
+    grid-template-columns: repeat(6, minmax(130px, 1fr));
     overflow-x: auto;
     overflow-y: hidden;
   }
@@ -548,4 +548,13 @@ footer.dashboard-footer a { color: #fff; font-weight: 700; text-decoration: unde
     padding: 4px 7px;
     font-size: 9px;
   }
+}
+
+
+/* Dedicated patient notification menu: keep the original PHP card spacing. */
+#panelSend .card-modern {
+  margin-top: 0 !important;
+}
+#panelSend .notice-stack {
+  margin-bottom: 10px;
 }
