@@ -341,22 +341,3 @@ body:not(.rsuik-dashboard-page) > footer {
         width: min(160px, 58vw);
     }
 }
-
-
-/* Layout width: centered application canvas matching the compact reference screenshot. */
-body.rsuik-dashboard-page .app-shell {
-    width: min(1175px, calc(100% - 36px));
-}
-body.rsuik-dashboard-page .page-wrapper {
-    max-width: none;
-    width: 100%;
-}
-body.rsuik-dashboard-page .navbar,
-body.rsuik-dashboard-page footer {
-    width: 100%;
-}
-@media (max-width: 680px) {
-    body.rsuik-dashboard-page .app-shell {
-        width: 100%;
-    }
-}
