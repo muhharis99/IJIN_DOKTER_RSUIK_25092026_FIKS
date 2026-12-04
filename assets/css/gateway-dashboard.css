@@ -764,13 +764,7 @@ body.rsuik-dashboard-page button.btn,
 .qr-frame { border: 1px solid #d2d2d2; background: #fff; }
 .qr-info, .action-cell { border: 1px solid #ddd; background: #fff; }
 .integration-code, .error-field { border-radius: 0; }
-#TblBtlKirim_wrapper { font: 10px Arial, Helvetica, sans-serif; }
-#TblBtlKirim { border-collapse: collapse; font-size: 10px; }
-#TblBtlKirim thead th {
-  padding: 6px 7px; border: 1px solid #cfcfcf; background: #fff; color: #333;
-  font: 700 10px Arial, Helvetica, sans-serif; text-transform: none;
-}
-#TblBtlKirim tbody td { padding: 6px 7px; border: 1px solid #d4d4d4; vertical-align: middle; }
+/* History typography is centralized in rsuik-dashboard.css to prevent cascade conflicts. */
 .dashboard-footer {
   min-height: 28px; margin-top: auto; padding: 6px 12px;
   border-radius: 0; background: var(--lab-green); color: #fff;
