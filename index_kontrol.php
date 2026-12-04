@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/php/bootstrap.php';
 rsuik_require_admin();
+rsuik_require_role(['EDP']);
 try {
     $conn = rsuik_db_connect((string)rsuik_env('WA_DB_RME_NAME', 'rme'));
 } catch (Throwable $error) {
@@ -106,7 +107,7 @@ mysqli_close($conn);
 
     <footer class="bg-dark text-white text-center py-3 mt-4" style="background-color: #28a745 !important;">
         <div class="container">
-            <p>&copy; <?php echo date("Y"); ?> Developed by <a href="https://wa.me/62895376257021" class="sidebar-link" target="_blank">Muhammad Haris Chaidir</a></p>
+            <p>&copy; <?php echo date("Y"); ?> Developed by Muhammad Haris Chaidir</p>
         </div>
     </footer>
     

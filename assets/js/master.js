@@ -72,6 +72,8 @@ $(document).ready(function () {
         var $oldModal = $oldShell.find('#qrModal').first();
         /* Keep the connection-status panel and move it into the new Pairing tab. */
         var $waPanel = $oldModal.find('#waConnectionPanel').detach();
+        // Remove the QR/session controls inherited from the old browser-session UI.
+        $waPanel.find('#qrImage, #qrFallback, #getQr, #newQr, #restart, #switch').remove();
         if ($oldModal.length) $oldModal.remove();
         $oldShell.remove();
 
@@ -881,8 +883,7 @@ $(document).ready(function () {
         }
     }
 
-    /* Same as the LAB reference: one action to fetch the current QR,
-       and one distinct action to ask the gateway to generate a new QR. */
+    /* QR pairing is not part of Meta WhatsApp Business Cloud API. */
     $('#getQr').on('click', function () {
         loadGatewayQr();
     });

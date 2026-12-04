@@ -67,12 +67,12 @@ function updateStatusForRecipient(recordIds, number, status, allowUpdateExisting
     .filter(value => Number.isSafeInteger(value) && value > 0))].slice(0, 5000);
   if (!ids.length) return Promise.resolve({ affectedRows: 0 });
   const placeholders = ids.map(() => '?').join(',');
-  const statusCondition = allowUpdateExisting ? '' : " AND (status IS NULL OR status = '')";
+  const statusCondition = allowUpdateExisting ? '' : " AND (status IS NULL OR status = '' OR status IN (2, 3))";
   const sql = `UPDATE batal_praktek_detil_wa
                   SET status = ?
                 WHERE id IN (${placeholders})
                   AND no_hp = ?
-                  AND (status IS NULL OR status = '' OR status IN (2, 3, 6))${allowUpdateExisting ? '' : ''}`;
+                  AND no_hp = ?${statusCondition}`;
   return new Promise((resolve, reject) => {
     db.query(sql, [Number(status), ...ids, localNumber(number)], (err, result) => {
       if (err) return reject(err);

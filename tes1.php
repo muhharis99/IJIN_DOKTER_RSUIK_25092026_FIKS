@@ -353,11 +353,11 @@ mysqli_close($conn);
 
     <div class="info-banner warning">
         <i class="bi bi-clock-history"></i>
-        <span><strong>Waktu kirim pesan:</strong> 7 s/d 20 detik per nomor. Harap bersabar saat proses berlangsung.</span>
+        <span><strong>Status pengiriman:</strong> Permintaan diproses oleh Meta Cloud API. Status terkirim/gagal diperbarui melalui webhook resmi.</span>
     </div>
     <div class="info-banner info">
         <i class="bi bi-info-circle"></i>
-        <span>Jika terjadi kesalahan saat pengiriman, lakukan <strong>refresh halaman</strong> lalu kirim ulang. Pesan yang sudah berhasil terkirim sebelumnya <strong>sudah diterima pasien.</strong></span>
+        <span>Jangan langsung mengirim ulang saat terjadi gangguan. Periksa status riwayat terlebih dahulu agar pesan yang sudah diterima Meta tidak terkirim ganda.</span>
     </div>
 
     <div class="card-modern mt-3">
@@ -591,28 +591,6 @@ _Ramah, Amanah, Profesional, Islami_ (RAPI)</textarea>
 
 </div>
 
-<div class="modal fade" id="qrModal" tabindex="-1" role="dialog">
-    <div class="modal-dialog modal-dialog-centered" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title"><i class="bi bi-qr-code-scan"></i> &nbsp;Scan Ulang WhatsApp</h5>
-                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
-            </div>
-            <div class="modal-body text-center p-4">
-                <p class="text-muted" style="font-size:.85rem;">Buka WhatsApp di HP Anda → Menu → Perangkat Tertaut → Tautkan Perangkat</p>
-                <img id="qrImage" src="" alt="QR Code" class="img-fluid rounded" style="max-width:280px;display:block;margin:0 auto;box-shadow:0 4px 16px rgba(0,0,0,.15);">
-                <div id="qrFallback" style="display:none;">
-                    <div style="font-size:3rem;color:#ccc;"><i class="bi bi-wifi-off"></i></div>
-                    <p class="mt-2 text-danger" style="font-weight:600;">Service WhatsApp belum berjalan</p>
-                    <a class="btn btn-warning btn-sm" href="https://wa.me/62895376257021?text=Service%20WA%20perlu%20dijalankan%20" target="_blank">
-                        <i class="bi bi-whatsapp"></i> Hubungi Admin
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
 <footer>
     <div>
         <img src="https://rsuislamklaten.co.id/assets_front/images/logo-rsi-single.png" width="22" style="vertical-align:middle;margin-right:.4rem;">
@@ -717,17 +695,7 @@ document.getElementById('tglLaporanPicker').addEventListener('change', function(
         });
 });
 
-document.getElementById('btnScanWA').addEventListener('click', function(e) {
-    e.preventDefault();
-    var url = "http://192.168.0.93:8049/service_wa_with_venom/qr_code.png";
-    var img = document.getElementById('qrImage');
-    var fb  = document.getElementById('qrFallback');
-    img.style.display = 'block'; fb.style.display = 'none';
-    img.src = url + "?t=" + Date.now();
-    img.onerror = function() { img.style.display = 'none'; fb.style.display = 'block'; };
-    $('#qrModal').modal('show');
-});
-
+// Cloud API numbers are managed through Meta Business Manager; no local QR flow.
 $(document).ready(function() {
     var table = $('#TblBtlKirim').DataTable({ responsive: true });
     $('#btnCari').on('click', function() {

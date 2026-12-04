@@ -52,7 +52,7 @@ module.exports = function registerAdminApi(app, options) {
     return res.json({ success: true, ...gateway.getConnectionStatus() });
   });
 
-  app.get('/admin/api/health', requireAdmin, function (req, res) {
+  app.get('/admin/api/health', requirePermission('diagnostics'), function (req, res) {
     if (!db || typeof db.query !== 'function') {
       return res.status(503).json({ success: false, database: 'unknown', message: 'Pool database tidak tersedia.' });
     }
