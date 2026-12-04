@@ -6,9 +6,13 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check sendMessage.js && node --check whatsappCloudApi.js && node --check adminSecurity.js && node --check adminApi.js && node --check policy.js"
+    "check": "node --check server.js && node --check sendMessage.js && node --check whatsappCloudApi.js && node --check adminSecurity.js && node --check adminAccess.js && node --check adminApi.js && node --check policy.js && node --check loadEnv.js",
+    "test": "node --test test/*.test.js",
+    "check:php": "php -l php/bootstrap.php && php -l index.php && php -l ajax_riwayat.php && php -l index_kontrol.php && php -l tes1.php"
   },
-  "engines": { "node": ">=18.17.0" },
+  "engines": {
+    "node": ">=18.17.0"
+  },
   "dependencies": {
     "body-parser": "^1.20.2",
     "cors": "^2.8.5",

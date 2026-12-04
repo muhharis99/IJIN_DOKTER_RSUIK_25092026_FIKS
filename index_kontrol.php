@@ -67,11 +67,7 @@ mysqli_close($conn);
                 <li class="nav-item">
                     &nbsp;&nbsp;&nbsp;&nbsp;
                 </li>
-                <li class="nav-item">
-                    <a class="nav-link btn btn-warning text-dark" href="https://wa.me/62895376257021?text=Service%20WA%20perlu%20direstart%20(PENDAFTARAN)"  target="_blank">
-                        Klik disini jika WhatsApp terkendala
-                    </a>
-                </li>
+                <li class="nav-item"><span class="nav-link">Meta Cloud API</span></li>
             </ul>
         </div>
     </nav>

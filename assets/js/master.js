@@ -141,6 +141,7 @@ $(document).ready(function () {
             $('#historySummary').text(
                 'Total: ' + (summary.total || 0) +
                 ' | Terkirim: ' + (summary.sent || 0) +
+                ' | Diterima Meta: ' + (summary.accepted || 0) +
                 ' | Gagal: ' + (summary.failed || 0) +
                 ' | Ditahan: ' + (summary.blocked || 0) +
                 ' | Opt-out: ' + (summary.optout || 0) +

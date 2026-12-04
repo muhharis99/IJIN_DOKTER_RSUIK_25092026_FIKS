@@ -340,11 +340,7 @@ mysqli_close($conn);
     </button>
     <div class="collapse navbar-collapse" id="navbarNav">
         <ul class="navbar-nav ml-auto align-items-center">
-            <li class="nav-item">
-                <a class="nav-link btn-scan" href="#" id="btnScanWA">
-                    <i class="bi bi-qr-code-scan"></i> Scan Ulang WhatsApp
-                </a>
-            </li>
+            <li class="nav-item"><span class="nav-link text-light"><i class="bi bi-cloud-check"></i> Meta Cloud API</span></li>
         </ul>
     </div>
 </nav>
@@ -534,6 +530,7 @@ _Ramah, Amanah, Profesional, Islami_ (RAPI)</textarea>
                     <option value="">-- Semua Status --</option>
                     <option value="1">Terkirim</option>
                     <option value="2">Gagal Kirim</option>
+                    <option value="6">Diterima Meta</option>
                 </select>
             </div>
             <div class="col-md-3 col-sm-12 d-flex" style="gap:.5rem;">
@@ -705,7 +702,7 @@ $(document).ready(function() {
         table.columns(1).search($('#noTelp').val().trim());
         table.columns(4).search($('#poli').val().trim());
         table.columns(6).search($('#tglKirim').val().trim());
-        table.columns(7).search(status === '1' ? 'Terkirim' : status === '2' ? 'Gagal' : '').draw();
+        table.columns(7).search(status === '1' ? 'Terkirim' : status === '2' ? 'Gagal' : status === '6' ? 'Diterima Meta' : '').draw();
     });
     $('#btnReset').on('click', function() {
         $('#namaDokter, #noReg, #noTelp, #poli, #tglKirim').val('');
