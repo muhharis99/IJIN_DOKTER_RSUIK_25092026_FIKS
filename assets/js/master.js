@@ -203,6 +203,12 @@ $(document).ready(function () {
                 { orderable: false, width: '100px' },
                 { orderable: false, searchable: false, width: '95px' }
             ],
+            // Kolom Pesan disembunyikan pada daftar riwayat; isi tetap tersedia di modal Detail.
+            columnDefs: [{
+                targets: 3,
+                visible: false,
+                searchable: false
+            }],
             pageLength: 10,
             lengthMenu: [10, 25, 50, 100],
             dom: '<"dt-top-bar"lf>rt<"dt-bottom-bar"ip>',
