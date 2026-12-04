@@ -1,13 +1,14 @@
 # Dashboard WhatsApp Gateway Izin Dokter
 
-Dashboard ini menggunakan tampilan navigasi lima tab seperti LAB Gateway, tetapi **tidak menggunakan halaman login atau akun LAB/EDP**. Ketika halaman dibuka, dashboard langsung tampil dan seluruh tab dapat diakses.
+Dashboard ini menggunakan tampilan navigasi enam menu seperti LAB Gateway, tetapi **tidak menggunakan halaman login atau akun LAB/EDP**. Ketika halaman dibuka, dashboard langsung tampil dan seluruh tab dapat diakses.
 
 ## Modul
 
 - **Data Gateway**: status WhatsApp, nomor/nama akun, platform, port dan health check.
 - **Pengaturan Pairing WhatsApp**: QR pairing, permintaan QR, restart koneksi, serta logout/ganti nomor.
 - **Diagnostik Gateway**: status/error terakhir dan jejak event koneksi.
-- **Integrasi Dokter**: modul asli pengiriman notifikasi praktik dokter, endpoint `POST /send`, serta tautan modul kontrol pasien.
+- **Integrasi Dokter**: dokumentasi endpoint `POST /send`, format payload, uji coba API, serta tautan modul kontrol pasien.
+- **Kirim Notifikasi**: menu tersendiri untuk form asli Kirim Notifikasi ke Pasien, termasuk nomor penerima, isi pesan, Edit Pesan, pemeriksaan persetujuan, dan Kirim Sekarang.
 - **Riwayat Pengiriman**: modul asli DataTables, filter dan sumber data `ajax_riwayat.php`.
 
 Port Node.js tetap **3000**. Endpoint `POST /send` tetap menggunakan parameter `numbers`, `message`, dan `event_key`.
@@ -36,7 +37,7 @@ Karena itu:
 - Jangan commit `.env`, folder `.wwebjs_auth`, atau file QR.
 - **Logout & Ganti Nomor** menghapus sesi LocalAuth yang aktif sehingga QR baru harus dipindai.
 - **Restart WhatsApp** mempertahankan sesi LocalAuth yang tersimpan.
-- Modul PHP, query SQL, filter, tabel database, dan halaman `index_kontrol.php` tetap dipertahankan.
+- Form Kirim Notifikasi dipindahkan utuh ke tab tersendiri tanpa mengganti ID field atau handler pengiriman. Modul PHP, query SQL, filter, tabel database, dan halaman `index_kontrol.php` tetap dipertahankan.
 
 
 ## Diagnosis cepat
