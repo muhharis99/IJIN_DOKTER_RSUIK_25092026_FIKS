@@ -156,6 +156,33 @@ while ($row = mysqli_fetch_assoc($dataResult)) {
     ];
 }
 
+$summary = [
+    "total" => 0,
+    "sent" => 0,
+    "failed" => 0,
+    "blocked" => 0,
+    "optout" => 0,
+    "duplicate" => 0,
+    "pending" => 0
+];
+
+$summarySql = "SELECT
+    COUNT(*) AS total,
+    COALESCE(SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END), 0) AS sent,
+    COALESCE(SUM(CASE WHEN status = 2 THEN 1 ELSE 0 END), 0) AS failed,
+    COALESCE(SUM(CASE WHEN status = 3 THEN 1 ELSE 0 END), 0) AS blocked,
+    COALESCE(SUM(CASE WHEN status = 4 THEN 1 ELSE 0 END), 0) AS optout,
+    COALESCE(SUM(CASE WHEN status = 5 THEN 1 ELSE 0 END), 0) AS duplicate,
+    COALESCE(SUM(CASE WHEN status IS NULL OR status = '' THEN 1 ELSE 0 END), 0) AS pending
+    FROM batal_praktek_detil_wa";
+$summaryResult = mysqli_query($koneksi, $summarySql);
+if ($summaryResult) {
+    $summaryRow = mysqli_fetch_assoc($summaryResult) ?: [];
+    foreach ($summary as $key => $value) {
+        $summary[$key] = (int)($summaryRow[$key] ?? 0);
+    }
+}
+
 mysqli_stmt_close($stmt);
 mysqli_close($koneksi);
 
@@ -164,6 +191,7 @@ $response = [
     "recordsTotal"    => $totalAll,
     "recordsFiltered" => $totalFilter,
     "data"            => $rows,
+    "summary"         => $summary,
 ];
 
 if (isset($_SERVER['HTTP_ACCEPT_ENCODING']) && strpos($_SERVER['HTTP_ACCEPT_ENCODING'], 'gzip') !== false) {
