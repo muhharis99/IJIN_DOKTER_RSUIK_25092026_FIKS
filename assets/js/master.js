@@ -2,6 +2,15 @@ $(document).ready(function () {
     /* Layout-only shell: keep all form/table/modal IDs and handlers untouched. */
     (function initializeRsuikDashboardLayout() {
         var $body = $('body');
+        $body.addClass('rsuik-dashboard-page');
+        var dataThemeLink = document.createElement('link');
+        dataThemeLink.rel = 'stylesheet';
+        dataThemeLink.href = './assets/css/rsuik-dashboard.css?v=20261204';
+        document.head.appendChild(dataThemeLink);
+        var gatewayThemeLink = document.createElement('link');
+        gatewayThemeLink.rel = 'stylesheet';
+        gatewayThemeLink.href = './assets/css/gateway-dashboard.css?v=20261204';
+        document.head.appendChild(gatewayThemeLink);
         var $oldShell = $('body > .app-shell').first();
         var $page = $oldShell.find('.page-wrapper').first();
         var $mainOld = $oldShell.find('.main-panel').first();
@@ -459,6 +468,42 @@ $(document).ready(function () {
         $('#disconnectReason').text(valueOrDash(status.lastDisconnectReason));
         $('#lastError').text(valueOrDash(status.lastError || (phase === 'error' ? label : 'Tidak ada error.')));
         $('#stateHint').text(ready ? 'WhatsApp siap mengirim notifikasi praktik dokter.' : label);
+
+        var phaseUi = {
+            ready: ['SIAP DIGUNAKAN', 'ready', 'bi-check-circle-fill text-success'],
+            qr_required: ['MENUNGGU SCAN QR', 'warning', 'bi-qr-code-scan text-warning'],
+            loading: ['MEMUAT', 'loading', 'bi-arrow-repeat text-primary'],
+            authenticated: ['AUTENTIKASI', 'syncing', 'bi-shield-check text-warning'],
+            syncing: ['SINKRONISASI', 'syncing', 'bi-arrow-repeat text-warning'],
+            disconnected: ['TERPUTUS', 'disconnected', 'bi-wifi-off text-danger'],
+            error: ['ERROR', 'error', 'bi-exclamation-triangle-fill text-danger'],
+            starting: ['MEMULAI', 'starting', 'bi-hourglass-split text-muted']
+        };
+        var phaseView = phaseUi[phase] || phaseUi.starting;
+        $('#waStatusBadge').text(phaseView[0]).attr('class', 'wa-status-badge ' + phaseView[1]);
+        $('#waStatusIcon').attr('class', 'bi ' + phaseView[2]);
+        $('#waStatusMessage').text(label);
+        var metaParts = [];
+        if (status.state) metaParts.push('State: ' + status.state);
+        if (status.webVersion) metaParts.push('WhatsApp Web: ' + status.webVersion);
+        $('#waStatusMeta').text(metaParts.join(' · ') || 'Menunggu informasi koneksi dari gateway.');
+        var showProgress = !ready && status.loadingPercent !== null && status.loadingPercent !== undefined && Number.isFinite(Number(status.loadingPercent));
+        $('#waProgressWrap').toggle(showProgress);
+        if (showProgress) {
+            var progress = Math.max(0, Math.min(100, Number(status.loadingPercent)));
+            $('#waProgressBar').css('width', progress + '%');
+            $('#waProgressText').text('Progres pemuatan WhatsApp: ' + progress + '%' + (status.loadingMessage ? ' · ' + status.loadingMessage : ''));
+        }
+        var $waEvents = $('#waConnectionEvents').empty();
+        (Array.isArray(status.events) ? status.events : []).forEach(function (event) {
+            var $li = $('<li></li>');
+            $('<span class="wa-status-event-time"></span>').text(event.at ? new Date(event.at).toLocaleTimeString('id-ID', { hour12: false }) : '--:--:--').appendTo($li);
+            $('<i class="wa-status-event-icon bi"></i>').addClass(event.type === 'success' ? 'bi-check-circle-fill text-success' : (event.type === 'error' ? 'bi-x-circle-fill text-danger' : (event.type === 'warning' ? 'bi-exclamation-circle-fill text-warning' : 'bi-info-circle-fill text-primary'))).appendTo($li);
+            $('<span></span>').text(event.label || 'Status diperbarui').appendTo($li);
+            $waEvents.append($li);
+        });
+        if (!status.events || !status.events.length) $waEvents.append('<li>Menunggu event dari gateway...</li>');
+        $('#waStatusUpdated').text(status.updatedAt ? 'Diperbarui ' + new Date(status.updatedAt).toLocaleTimeString('id-ID', { hour12: false }) : '');
 
         $('#stateDot').removeClass('ready qr warn bad');
         if (ready) $('#stateDot').addClass('ready');
