@@ -14,11 +14,13 @@ Port Node.js tetap **3000**. Endpoint `POST /send` tetap menggunakan parameter `
 
 ## Konfigurasi dan pembaruan
 
-1. Pertahankan konfigurasi database privat di file `.env`. Contoh nama variabel tersedia di `.env.example`.
-2. Pastikan `GATEWAY_ADMIN_ENABLED=true` atau variabel tersebut tidak diisi (default aktif).
-3. Tarik perubahan branch `main`, lalu restart service Node.js yang menjalankan `server.js`. Nama service dan konfigurasi systemd tetap mengikuti instalasi server.
+1. Tarik perubahan branch `main`.
+2. Jalankan satu kali `node migrate-db-env.js` untuk memindahkan konfigurasi password DB lama ke `.env` lokal. Jika sudah memiliki password baru, isi `WA_DB_PASSWORD` secara manual di `.env` dan script tidak akan menimpanya.
+3. Pastikan `WA_DB_HOST`, `WA_DB_PORT`, `WA_DB_USER`, `WA_DB_PASSWORD`, dan `WA_DB_NAME` sesuai konfigurasi MariaDB.
+4. Jalankan `node server.js`. API port **3000** tetap aktif untuk status dan QR meskipun MariaDB sedang down; riwayat, health check, dan pengiriman baru normal setelah DB tersambung.
+5. Browser otomatis memakai hostname yang sama dengan halaman PHP. Contoh: `http://localhost/...` akan memanggil API `http://localhost:3000`.
 
-Tidak diperlukan `GATEWAY_ADMIN_LAB_PASSWORD`, `GATEWAY_ADMIN_EDP_PASSWORD`, bearer token, atau login ulang.
+Tidak diperlukan akun LAB/EDP, bearer token, atau login dashboard.
 
 ## Catatan keamanan penting
 
@@ -35,3 +37,11 @@ Karena itu:
 - **Logout & Ganti Nomor** menghapus sesi LocalAuth yang aktif sehingga QR baru harus dipindai.
 - **Restart WhatsApp** mempertahankan sesi LocalAuth yang tersimpan.
 - Modul PHP, query SQL, filter, tabel database, dan halaman `index_kontrol.php` tetap dipertahankan.
+
+
+## Diagnosis cepat
+
+- `GET http://localhost:3000/status` harus mengembalikan JSON status WhatsApp.
+- `GET http://localhost:3000/admin/api/health` memeriksa koneksi MariaDB.
+- QR pairing di dashboard diambil dari `GET /admin/api/qr` pada port 3000; tidak lagi bergantung pada service QR lama port 8049.
+- Bila terminal menyebut `using password: NO`, jalankan `node migrate-db-env.js` atau isi `WA_DB_PASSWORD` pada `.env`, lalu restart server.
