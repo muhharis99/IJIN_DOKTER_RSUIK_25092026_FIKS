@@ -1,12 +1,12 @@
 'use strict';
 
 /*
- * Run once on the deployment server after pulling this update:
+ * Run once after pulling main:
  *   node migrate-db-env.js
  *
- * It reads the password from the previous committed server.js (HEAD^), writes
- * it into a private .env file, and never prints the password to the terminal.
- * This allows server.js to stop carrying the database password in source code.
+ * The original DB connection is read from the known legacy server.js revision.
+ * The password is written only to the local ignored .env file and is never
+ * printed or committed.
  */
 var fs = require('fs');
 var path = require('path');
@@ -14,39 +14,54 @@ var childProcess = require('child_process');
 
 var root = __dirname;
 var envPath = path.join(root, '.env');
+var legacyServerRef = 'e7e17575ba0972536b818fa385765f04f22efc26';
 var currentEnv = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
 
-if (/^\s*WA_DB_PASSWORD\s*=/m.test(currentEnv)) {
-  console.log('WA_DB_PASSWORD sudah tersedia di .env; tidak ada perubahan.');
+var existingPassword = currentEnv.match(/^\s*WA_DB_PASSWORD\s*=\s*(.*)\s*$/m);
+var existingValue = existingPassword ? String(existingPassword[1]).trim() : '';
+var isPlaceholder = !existingValue ||
+  /^["']?(REPLACE_WITH|CHANGE_ME|YOUR_PASSWORD)/i.test(existingValue);
+
+if (existingPassword && !isPlaceholder) {
+  console.log('WA_DB_PASSWORD sudah terisi pada .env; tidak ada perubahan.');
   process.exit(0);
 }
 
 var previousSource;
 try {
-  previousSource = childProcess.execFileSync('git', ['show', 'HEAD^:server.js'], {
+  previousSource = childProcess.execFileSync('git', [
+    'show',
+    legacyServerRef + ':server.js'
+  ], {
     cwd: root,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore']
   });
 } catch (error) {
-  console.error('Tidak dapat membaca server.js versi sebelumnya dari Git. Atur WA_DB_PASSWORD secara manual pada .env.');
+  console.error('Tidak dapat membaca konfigurasi database versi lama dari Git.');
+  console.error('Isi WA_DB_PASSWORD secara manual di file .env.');
   process.exit(1);
 }
 
 var poolBlock = previousSource.match(/mysql\.createPool\s*\(\s*\{[\s\S]*?\}\s*\)/);
 var passwordMatch = poolBlock && poolBlock[0].match(/password\s*:\s*(['"])([\s\S]*?)\1/);
-if (!passwordMatch) {
-  console.error('Password database tidak ditemukan pada server.js versi sebelumnya. Atur WA_DB_PASSWORD secara manual.');
+if (!passwordMatch || !passwordMatch[2]) {
+  console.error('Password database lama tidak ditemukan. Isi WA_DB_PASSWORD secara manual di .env.');
   process.exit(1);
 }
 
 var newLine = 'WA_DB_PASSWORD=' + JSON.stringify(passwordMatch[2]);
-var nextContent = currentEnv.trim()
-  ? currentEnv.replace(/\s*$/, '\n') + newLine + '\n'
-  : newLine + '\n';
+var nextContent;
+if (existingPassword) {
+  nextContent = currentEnv.replace(/^\s*WA_DB_PASSWORD\s*=.*$/m, newLine);
+} else {
+  nextContent = currentEnv.trim()
+    ? currentEnv.replace(/\s*$/, '\n') + newLine + '\n'
+    : newLine + '\n';
+}
 
 fs.writeFileSync(envPath, nextContent, { encoding: 'utf8', mode: 0o600 });
 try { fs.chmodSync(envPath, 0o600); } catch (_) {}
 
-console.log('WA_DB_PASSWORD berhasil dipindahkan ke .env dengan permission 600.');
-console.log('Tambahkan akun GATEWAY_ADMIN_LAB_PASSWORD dan GATEWAY_ADMIN_EDP_PASSWORD ke .env sebelum membuka dashboard.');
+console.log('WA_DB_PASSWORD berhasil dipindahkan ke .env lokal (tidak ditampilkan).');
+console.log('File .env diabaikan Git; jangan commit file tersebut.');
