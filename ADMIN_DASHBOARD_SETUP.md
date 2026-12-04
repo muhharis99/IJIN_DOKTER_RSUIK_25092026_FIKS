@@ -1,49 +1,37 @@
 # Dashboard WhatsApp Gateway Izin Dokter
 
-Dashboard mengikuti struktur visual LAB Gateway dengan tetap mempertahankan modul notifikasi perubahan praktik dokter dan halaman kontrol pasien.
+Dashboard ini menggunakan tampilan navigasi lima tab seperti LAB Gateway, tetapi **tidak menggunakan halaman login atau akun LAB/EDP**. Ketika halaman dibuka, dashboard langsung tampil dan seluruh tab dapat diakses.
 
 ## Modul
 
 - **Data Gateway**: status WhatsApp, nomor/nama akun, platform, port dan health check.
 - **Pengaturan Pairing WhatsApp**: QR pairing, permintaan QR, restart koneksi, serta logout/ganti nomor.
 - **Diagnostik Gateway**: status/error terakhir dan jejak event koneksi.
-- **Integrasi Dokter**: modul asli pengiriman notifikasi praktik dokter, endpoint `POST /send`, dan tautan modul kontrol pasien.
+- **Integrasi Dokter**: modul asli pengiriman notifikasi praktik dokter, endpoint `POST /send`, serta tautan modul kontrol pasien.
 - **Riwayat Pengiriman**: modul asli DataTables, filter dan sumber data `ajax_riwayat.php`.
 
-Port Node.js tetap **3000**. Endpoint `POST /send` tetap menggunakan parameter `numbers`, `message`, dan `event_key` yang sudah dipakai aplikasi.
+Port Node.js tetap **3000**. Endpoint `POST /send` tetap menggunakan parameter `numbers`, `message`, dan `event_key`.
 
-## Konfigurasi privat di server
+## Konfigurasi dan pembaruan
 
-1. Setelah menarik branch `main`, jalankan sekali:
+1. Pertahankan konfigurasi database privat di file `.env`. Contoh nama variabel tersedia di `.env.example`.
+2. Pastikan `GATEWAY_ADMIN_ENABLED=true` atau variabel tersebut tidak diisi (default aktif).
+3. Tarik perubahan branch `main`, lalu restart service Node.js yang menjalankan `server.js`. Nama service dan konfigurasi systemd tetap mengikuti instalasi server.
 
-   ```bash
-   node migrate-db-env.js
-   ```
+Tidak diperlukan `GATEWAY_ADMIN_LAB_PASSWORD`, `GATEWAY_ADMIN_EDP_PASSWORD`, bearer token, atau login ulang.
 
-   Script mengambil password database dari versi `server.js` sebelumnya di Git, lalu menyimpannya ke file lokal `.env` dengan permission `600`. Password tidak ditampilkan ke terminal dan tidak disimpan ke repository.
+## Catatan keamanan penting
 
-2. Tambahkan akun dashboard ke `.env`:
+Dashboard dan API administratif pada port 3000 sekarang **tidak memakai autentikasi**. Semua perangkat yang dapat menjangkau port tersebut dapat melihat QR, meminta restart WhatsApp, melepas sesi/ganti nomor, membuka diagnostik, dan memakai fitur uji kirim.
 
-   ```ini
-   GATEWAY_ADMIN_ENABLED=true
-   GATEWAY_ADMIN_LAB_USER=LAB
-   GATEWAY_ADMIN_LAB_PASSWORD=GANTI_DENGAN_PASSWORD_LAB
-   GATEWAY_ADMIN_EDP_USER=EDP
-   GATEWAY_ADMIN_EDP_PASSWORD=GANTI_DENGAN_PASSWORD_EDP
-   ```
+Karena itu:
+- Batasi akses port 3000 hanya untuk jaringan internal dan perangkat yang dipercaya melalui firewall/router.
+- Jangan meneruskan port 3000 ke internet publik.
+- Jangan membuka dashboard melalui Wi-Fi tamu atau jaringan yang tidak dipercaya.
 
-3. Restart service Node.js yang saat ini menjalankan `server.js`. Nama service dan konfigurasi systemd tetap mengikuti instalasi server Anda.
-
-## Hak akses
-
-- **LAB**: Data Gateway, Pairing WhatsApp, dan Riwayat Pengiriman.
-- **EDP**: seluruh fitur, termasuk Diagnostik dan Integrasi Dokter.
-
-Dashboard memakai token sesi sementara yang disimpan dalam memori proses Node.js. Login ulang diperlukan setelah service Node.js direstart.
-
-## Catatan
+## Operasional
 
 - Jangan commit `.env`, folder `.wwebjs_auth`, atau file QR.
-- Logout & Ganti Nomor menghapus sesi LocalAuth yang aktif sehingga QR baru harus dipindai.
-- Restart WhatsApp mempertahankan sesi LocalAuth yang tersimpan.
+- **Logout & Ganti Nomor** menghapus sesi LocalAuth yang aktif sehingga QR baru harus dipindai.
+- **Restart WhatsApp** mempertahankan sesi LocalAuth yang tersimpan.
 - Modul PHP, query SQL, filter, tabel database, dan halaman `index_kontrol.php` tetap dipertahankan.
