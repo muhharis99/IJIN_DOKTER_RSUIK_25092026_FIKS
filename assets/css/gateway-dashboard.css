@@ -476,9 +476,24 @@ footer.dashboard-footer a { color: #fff; font-weight: 700; text-decoration: unde
   font-weight: 600;
   cursor: pointer;
 }
-.tabs .tab-button:first-child { background: #1877bd; }
+.tabs .tab-button:first-child { background: #e64848; }
 .tabs .tab-button:hover { filter: brightness(.95); color: #fff; }
-.tabs .tab-button[aria-selected="true"] { filter: brightness(.88); }
+.tabs .tab-button[aria-selected="true"],
+.tabs .tab-button[aria-selected="true"]:hover,
+.tabs .tab-button[aria-selected="true"]:focus {
+  background: #1877bd;
+  border-color: #1877bd;
+  color: #fff;
+  filter: none;
+}
+.tabs .tab-button[aria-selected="false"],
+.tabs .tab-button[aria-selected="false"]:hover,
+.tabs .tab-button[aria-selected="false"]:focus {
+  background: #e64848;
+  border-color: #e64848;
+  color: #fff;
+  filter: none;
+}
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
 @media (max-width: 680px) {
