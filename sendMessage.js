@@ -776,7 +776,6 @@ async function requestNewQr() {
   if (clientReady && connectionStatus.ready) {
     throw new Error('WhatsApp sudah READY. Gunakan Logout & Ganti Nomor untuk memulai pairing nomor baru.');
   }
-  if (qrDataUrl) return true;
   return replaceWhatsAppClient({ logout: false });
 }
 
