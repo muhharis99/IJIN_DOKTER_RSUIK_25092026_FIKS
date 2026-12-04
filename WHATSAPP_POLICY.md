@@ -1,57 +1,48 @@
 # WhatsApp Policy & Production Security Baseline
 
-Policy review date: 4 December 2026  
-WhatsApp Business Messaging Policy update: 23 September 2026  
-Transport: Meta WhatsApp Business Platform Cloud API  
-Default Graph API version: v27.0
+Last checked: 4 December 2026.
 
-## Mandatory messaging controls
+## Official channel and current API version
+The system uses Meta's official WhatsApp Business Platform Cloud API. The configured Graph API version is **v27.0**, which Meta currently lists as the latest Graph API version. Keep it configurable and review Meta's changelog before upgrades.
 
-1. Contact a person on WhatsApp only when the hospital has the person's number and explicit permission to receive subsequent WhatsApp messages from RSU Islam Klaten. A number in SIMRS alone is not consent.
-2. Consent must state the business identity and purpose. This implementation requires the user to send DAFTAR to the official business number before service notifications are eligible.
-3. Honor STOP/BERHENTI and opt-outs received on WhatsApp or through other hospital channels. Other-channel opt-outs must be written to the consent record by authorized staff.
-4. Business-initiated conversations on WhatsApp Business Platform use an approved message template. Free-form replies are allowed only inside the 24-hour customer-service window that opens or resets when the user messages the business.
-5. Automation during the 24-hour window must have a clear route to a human agent or another support channel. Publish a working telephone number, email, web support or in-chat human escalation path.
-6. Do not use WhatsApp for telemedicine or send/request health-related information where applicable law prohibits distribution to systems without heightened safeguards.
-7. Do not send diagnoses, treatment details, test results, medical record numbers, identity numbers or other sensitive health information through this gateway. Keep schedule notices generic and minimum-necessary. Have the hospital privacy/legal team review the notice, consent, lawful basis, privacy policy and retention design before production.
-8. Template category and approval are controlled by Meta. Do not assume a template is Utility merely because the application labels it so; submit the exact wording for Meta review and use it only for its approved purpose.
-9. Monitor quality rating, blocks, opt-outs, delivery errors and template pauses. Stop or adjust messaging when recipient feedback indicates the messages are unwanted.
+## Required consent and opt-out
+A hospital patient phone number is not WhatsApp consent. The recipient must be informed that they will receive WhatsApp messages from RSU Islam Klaten and the category/purpose of those messages. This implementation uses a two-step enrollment:
+1. Recipient sends `DAFTAR` after seeing the hospital's opt-in notice.
+2. The gateway explains the specific category—service notifications about doctor-practice schedule changes, not promotions—and asks the recipient to reply `SETUJU`.
+3. Only `SETUJU` inside the pending-consent period enables service messages.
+4. `STOP` immediately records opt-out. Staff must also honor requests received through other channels.
 
-## Suggested business-initiated template
+Record evidence of the notice version, date/time, source and scope. Keep the published privacy policy and a real support/escalation contact in the Meta Business profile and configured environment. A generic phone-number list is not sufficient evidence of opt-in.
 
-Suggested template for submission to WhatsApp Manager (approval is not guaranteed):
+## Templates and 24-hour customer-service window
+Business-initiated conversations on the WhatsApp Business Platform must use an approved message template. Within 24 hours of the user's last message, the business may respond without a template. Free-form automated replies must offer a clear, direct route to human support. The configured template should be approved as **UTILITY** when its actual content and purpose meet Meta's Utility category requirements; Meta can review/reclassify/reject templates.
 
-"RSU Islam Klaten: terdapat pembaruan jadwal praktik dokter: {{1}}. Untuk bantuan, hubungi kanal resmi RSU Islam Klaten. Untuk berhenti menerima notifikasi ini, balas STOP."
+Template example for submission (not yet approved):
+`RSU Islam Klaten: terdapat perubahan jadwal praktik dokter berikut: {{1}}. Untuk berhenti menerima notifikasi layanan ini, balas STOP. Bantuan petugas: [kontak resmi].`
 
-The integration sends one text parameter to the approved template BODY placeholder. The actual template name and language must exactly match the approved Meta template.
+The configured template name and language must exactly match the approved entry in WhatsApp Manager. The gateway fails closed until a template and required credentials are configured.
 
-## Cloud API environment
+## Personal data and hospital information
+The sending service composes each recipient's message from only rows assigned to that recipient's phone number. It does not broadcast one combined message containing other recipients' details. Do not send diagnoses, test results, medical record numbers, identity numbers, treatment details or other health information over WhatsApp. Restrict messages to minimum-necessary operational notices and obtain the hospital's privacy/legal approval for the exact message content and processing arrangement. Meta's policy places responsibility on the business for required notices, permissions, consent, privacy disclosures and applicable law.
 
-Set these values only in the private server-side .env:
-- WA_CLOUD_PHONE_NUMBER_ID
-- WA_CLOUD_ACCESS_TOKEN
-- WA_CLOUD_TEMPLATE_NAME
-- WA_CLOUD_TEMPLATE_LANGUAGE=id
-- WA_META_APP_SECRET
-- WA_WEBHOOK_VERIFY_TOKEN
-- WA_CLOUD_API_VERSION=v27.0
+## Webhook handling
+Meta webhook GET subscription challenges are checked against `WA_WEBHOOK_VERIFY_TOKEN`. POST notifications are checked with HMAC SHA-256 against `WA_META_APP_SECRET` and the `X-Hub-Signature-256` header. Inbound message IDs are deduplicated before processing. Delivery status webhooks are stored against the Cloud API message ID.
 
-Webhook callback URL:
+## Configuration checklist
+Set these values in the private server-side `.env`:
+- DB: `WA_DB_HOST`, `WA_DB_USER`, `WA_DB_PASSWORD`, `WA_DB_NAME`, optionally `WA_DB_RME_NAME`.
+- Admin: `GATEWAY_LAB_USERNAME/PASSWORD` and `GATEWAY_EDP_USERNAME/PASSWORD`.
+- Browser/API: exact `GATEWAY_ALLOWED_ORIGINS`, `TRUST_PROXY`, HTTPS and firewall rules.
+- Meta: `WA_CLOUD_PHONE_NUMBER_ID`, `WA_CLOUD_ACCESS_TOKEN`, `WA_CLOUD_TEMPLATE_NAME`, `WA_CLOUD_TEMPLATE_LANGUAGE`, `WA_META_APP_SECRET`, `WA_WEBHOOK_VERIFY_TOKEN`.
+- Notice/support: `WA_PRIVACY_POLICY_URL`, `WA_SUPPORT_CONTACT_TEXT`.
 
-https://YOUR-PUBLIC-HOST/webhook/whatsapp
+Webhook callback:
+`https://YOUR-HOST/webhook/whatsapp`
 
-Route the public HTTPS endpoint to the Node service on port 9002, subscribe to the WhatsApp messages webhook field, and keep signature verification enabled.
+Subscribe to the WhatsApp `messages` webhook field. Keep webhook endpoint reachable via HTTPS.
 
-## Secrets and repository
+## Secret handling
+Keep `.env` outside Git; apply `chmod 600 .env`. Use a dedicated least-privilege database account. Rotate the DB password previously present in this public repository. Revoke/unlink WhatsApp Web browser sessions that were ever committed; removing current files does not remove Git history, forks or caches. Keep `tokens/`, `.wwebjs_auth/`, `node_modules/`, QR images and logs out of Git. The Node API remains on port **9002** and should be reachable only through the trusted reverse proxy/firewall.
 
-- Keep .env out of Git; use file permissions such as chmod 600 .env.
-- Use a dedicated least-privilege database account instead of shared administrator credentials.
-- Rotate every database credential ever committed to the public repository.
-- Revoke/unlink any WhatsApp Web browser sessions whose profiles were committed. Removing files in the latest commit does not erase old Git objects, forks or caches.
-- Keep port 9002 behind a firewall and HTTPS reverse proxy; set GATEWAY_ALLOWED_ORIGINS to the exact PHP dashboard origin.
-- LAB and EDP credentials must be distinct and configured in the private .env.
-- Do not commit .env, tokens/, .wwebjs_auth/, node_modules/, QR images or logs.
-
-## Activation state
-
-Sending intentionally fails closed until official Meta Cloud API credentials, a live signed webhook, an approved template and recipient opt-in records are configured. There is no fallback to WhatsApp Web, Venom or other unofficial session automation.
+## Activation status
+Outbound sends remain disabled until the Meta Cloud API, approved template, privacy URL, support contact and explicit recipient opt-in are configured. No automatic fallback to WhatsApp Web, Venom or another unofficial session transport exists.

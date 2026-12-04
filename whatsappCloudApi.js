@@ -7,7 +7,9 @@ function getConfig() {
     templateName: String(process.env.WA_CLOUD_TEMPLATE_NAME || '').trim(),
     templateLanguage: String(process.env.WA_CLOUD_TEMPLATE_LANGUAGE || 'id').trim(),
     appSecret: String(process.env.WA_META_APP_SECRET || '').trim(),
-    webhookVerifyToken: String(process.env.WA_WEBHOOK_VERIFY_TOKEN || '').trim()
+    webhookVerifyToken: String(process.env.WA_WEBHOOK_VERIFY_TOKEN || '').trim(),
+    privacyPolicyUrl: String(process.env.WA_PRIVACY_POLICY_URL || '').trim(),
+    supportContactText: String(process.env.WA_SUPPORT_CONTACT_TEXT || '').trim()
   };
 }
 function validGraphVersion(value) {
@@ -17,7 +19,7 @@ function validGraphVersion(value) {
 }
 function isConfigured() {
   const c = getConfig();
-  return validGraphVersion(c.version) && Boolean(c.phoneNumberId && c.accessToken && c.templateName && c.templateLanguage && c.appSecret && c.webhookVerifyToken);
+  return validGraphVersion(c.version) && Boolean(c.phoneNumberId && c.accessToken && c.templateName && c.templateLanguage && c.appSecret && c.webhookVerifyToken && /^https:\\/\\//i.test(c.privacyPolicyUrl) && c.supportContactText);
 }
 async function graphRequest(payload) {
   const c = getConfig();
