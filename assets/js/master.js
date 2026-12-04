@@ -1,4 +1,90 @@
 $(document).ready(function () {
+    /* Layout-only shell: keep all form/table/modal IDs and handlers untouched. */
+    (function initializeRsuikDashboardLayout() {
+        var $body = $('body');
+        var $nav = $('body > nav.navbar').first();
+        var $page = $('body > .page-wrapper').first();
+
+        if (!$nav.length || !$page.length || $body.hasClass('rsuik-dashboard-page')) {
+            return;
+        }
+
+        $body.addClass('rsuik-dashboard-page');
+        var themeLink = document.createElement('link');
+        themeLink.rel = 'stylesheet';
+        themeLink.href = './assets/css/rsuik-dashboard.css?v=20261204';
+        document.head.appendChild(themeLink);
+
+        var rawNumbers = $.trim($('#numbers').val() || '');
+        var recipientCount = rawNumbers
+            ? rawNumbers.split(',').filter(function (number) { return $.trim(number) !== ''; }).length
+            : 0;
+
+        var $sidebar = $('<aside class="dashboard-sidebar" aria-label="Informasi aplikasi">' +
+            '<section class="sidebar-block">' +
+                '<div class="section-bar">UNIT / APLIKASI</div>' +
+                '<div class="section-body">' +
+                    '<label class="field-label">Modul aktif:</label>' +
+                    '<div class="readonly-field mb-2"><i class="bi bi-hospital"></i> Notifikasi Praktik Dokter</div>' +
+                    '<div class="side-row"><span>Instansi</span><strong>RSU Islam Klaten</strong></div>' +
+                    '<div class="side-row"><span>Kanal</span><strong>WhatsApp</strong></div>' +
+                    '<div class="side-row"><span>Fungsi</span><strong>Informasi perubahan praktik</strong></div>' +
+                '</div>' +
+            '</section>' +
+            '<section class="sidebar-block">' +
+                '<div class="section-bar">RINGKASAN ANTREAN</div>' +
+                '<div class="section-body">' +
+                    '<div class="summary-number">' + recipientCount + '</div>' +
+                    '<div class="summary-label">Nomor penerima unik pada antrean saat ini</div>' +
+                    '<div class="side-row"><span>Status data</span><strong>' + (recipientCount ? 'Ada antrean' : 'Kosong') + '</strong></div>' +
+                '</div>' +
+            '</section>' +
+            '<section class="sidebar-block">' +
+                '<div class="section-bar">PANDUAN OPERASIONAL</div>' +
+                '<div class="section-body"><ul class="sidebar-help">' +
+                    '<li>Periksa nomor penerima sebelum mengirim.</li>' +
+                    '<li>Tinjau isi pengumuman sebelum proses dimulai.</li>' +
+                    '<li>Tunggu hasil pengiriman sebelum memuat ulang halaman.</li>' +
+                '</ul></div>' +
+            '</section>' +
+            '<section class="sidebar-block">' +
+                '<div class="section-bar">PREFERENSI PENERIMA</div>' +
+                '<div class="section-body"><p class="sidebar-note mb-0"><strong>Perhatikan permintaan pasien.</strong> Permintaan berhenti berlangganan melalui kata kunci STOP harus dihormati. Riwayat pengiriman tersedia pada tabel di halaman ini.</p></div>' +
+            '</section>' +
+        '</aside>');
+
+        var $main = $('<main class="main-panel"></main>');
+        var $shell = $('<div class="app-shell"></div>');
+        var $modal = $('#qrModal').detach();
+        var $footer = $('body > footer').first().detach();
+
+        $body.prepend($shell);
+        $shell.append($nav).append($page);
+
+        var $originalContent = $page.children().detach();
+        var $workspace = $('<div class="workspace-layout"></div>');
+        $workspace.append($sidebar).append($main);
+        $page.append($workspace);
+        $main.append($originalContent);
+
+        var $notices = $main.children('.info-banner');
+        if ($notices.length) {
+            $notices.wrapAll('<div class="notice-stack"></div>');
+        }
+
+        var $brandSub = $nav.find('.brand-sub');
+        if ($brandSub.length) {
+            $brandSub.text('RSU Islam Klaten · Notifikasi Praktik Dokter');
+        }
+
+        if ($modal.length) {
+            $shell.append($modal);
+        }
+        if ($footer.length) {
+            $shell.append($footer);
+        }
+    })();
+
 
     var tableInitialized = false;
     var table;
