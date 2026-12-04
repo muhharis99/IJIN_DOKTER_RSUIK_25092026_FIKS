@@ -103,7 +103,9 @@ $(document).ready(function () {
         $('#TblBtlKirim tbody').empty();
 
         table = $('#TblBtlKirim').DataTable({
-            responsive: true,
+            responsive: false,
+            scrollX: true,
+            scrollCollapse: true,
             processing: true,
             serverSide: true,
             deferRender: true,
@@ -111,11 +113,11 @@ $(document).ready(function () {
                 processing:   '<div class="dt-loading"><i class="bi bi-arrow-repeat spin"></i> Memuat data...</div>',
                 search:       'Cari:',
                 lengthMenu:   'Tampilkan _MENU_ data',
-                info:         'Menampilkan _START_ - _END_ dari _TOTAL_ data',
+                info:         'Menampilkan _START_ sampai _END_ dari _TOTAL_ data',
                 infoEmpty:    'Tidak ada data tersedia',
                 infoFiltered: '(difilter dari _MAX_ total data)',
                 zeroRecords:  '<div class="empty-state"><i class="bi bi-inbox"></i><p>Tidak ada data ditemukan.</p></div>',
-                paginate: { first: '«', last: '»', next: '›', previous: '‹' }
+                paginate: { first: 'Awal', last: 'Akhir', next: 'Berikutnya', previous: 'Sebelumnya' }
             },
             ajax: {
                 url:  'ajax_riwayat.php',
@@ -148,7 +150,7 @@ $(document).ready(function () {
                 { orderable: false, width: '130px' },
                 { orderable: false, width: '100px' },
             ],
-            pageLength: 25,
+            pageLength: 10,
             lengthMenu: [10, 25, 50, 100],
             dom: '<"dt-top-bar"lf>rt<"dt-bottom-bar"ip>',
 
