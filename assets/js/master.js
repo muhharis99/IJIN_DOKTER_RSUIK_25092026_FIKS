@@ -119,7 +119,7 @@ $(document).ready(function () {
         );
         var $main = $('<main class="main-panel"></main>').append($tabs, $panelData, $panelPairing, $panelDiagnostic, $panelIntegration, $panelSend, $panelHistory);
         var $workspace = $('<div class="workspace"></div>').append($sidebar, $main);
-        var $header = $('<header class="topbar"><h1 class="page-title" id="pageTitle">WhatsApp Gateway Izin Dokter</h1><div class="welcome" id="headerWelcome">Akses Langsung</div></header>');
+        var $header = $('<header class="topbar"><h1 class="page-title" id="pageTitle">WhatsApp Gateway Izin Dokter</h1><div class="welcome" id="headerWelcome">Memverifikasi akun...</div></header>');
         var $footer = $('<footer class="dashboard-footer"><span>Copyright © ' + new Date().getFullYear() + ' · Tim IT RSU Islam Klaten</span><span>WhatsApp Gateway Izin Dokter · Node.js · Port 9002</span></footer>');
         var $dashboard = $('<section id="dashboardArea"></section>').append($header, $('<div class="content-wrap"></div>').append($workspace), $footer);
         $shell.append($dashboard);
@@ -386,8 +386,15 @@ $(document).ready(function () {
                 data:        JSON.stringify({
                     numbers: numbers,
                     message: message,
-                    event_key: eventKey
+                    event_key: eventKey,
+                    record_ids: (function () {
+                        try { return JSON.parse($('#recordIds').val() || '[]'); }
+                        catch (_) { return []; }
+                    })()
                 }),
+                beforeSend: function (xhr) {
+                    xhr.setRequestHeader('Authorization', getGatewayAuthorizationHeader());
+                },
                 timeout:     600000,
                 success: function (sendResult) {
                     Swal.close();
@@ -482,6 +489,18 @@ $(document).ready(function () {
     var dashboardStatusTimer = null;
     var dashboardRequestBusy = false;
 
+    var gatewayAuthorizationHeader = null;
+
+    function getGatewayAuthorizationHeader() {
+        if (gatewayAuthorizationHeader) return gatewayAuthorizationHeader;
+        var username = window.prompt('Username akses WhatsApp Gateway:');
+        if (username === null || !String(username).trim()) throw new Error('Autentikasi dibatalkan.');
+        var password = window.prompt('Password akses WhatsApp Gateway:');
+        if (password === null || !password) throw new Error('Autentikasi dibatalkan.');
+        gatewayAuthorizationHeader = 'Basic ' + window.btoa(unescape(encodeURIComponent(String(username).trim() + ':' + password)));
+        return gatewayAuthorizationHeader;
+    }
+
     function adminRequest(method, path, data) {
         var options = {
             url: adminApiBase + path,
@@ -489,7 +508,10 @@ $(document).ready(function () {
             dataType: 'json',
             cache: false,
             timeout: 15000,
-            headers: {}
+            headers: {},
+            beforeSend: function (xhr) {
+                xhr.setRequestHeader('Authorization', getGatewayAuthorizationHeader());
+            }
         };
         if (data !== undefined) {
             options.contentType = 'application/json';
@@ -795,7 +817,10 @@ $(document).ready(function () {
             method: 'GET',
             dataType: 'json',
             cache: false,
-            timeout: 5000
+            timeout: 5000,
+            beforeSend: function (xhr) {
+                xhr.setRequestHeader('Authorization', getGatewayAuthorizationHeader());
+            }
         }).done(function (status) {
             if (status && status.success) {
                 renderWhatsAppConnectionStatus(status);
@@ -966,19 +991,16 @@ $(document).ready(function () {
 
     $('#sendEndpoint').text(adminApiBase + '/send');
 
-    /* No-login mode: open the complete dashboard immediately. */
-    openDashboard({
-        username: 'Akses Langsung',
-        role: 'EDP',
-        permissions: {
-            dataGateway: true,
-            pairing: true,
-            history: true,
-            historyDelete: true,
-            diagnostics: true,
-            integration: true,
-            testSend: true
-        }
+    /* Authenticate against the Node API before revealing dashboard modules. */
+    adminRequest('GET', '/admin/api/session').done(function (session) {
+        if (session && session.success) openDashboard(session);
+    }).fail(function () {
+        Swal.fire({
+            icon: 'error',
+            title: 'Akses Gateway Ditolak',
+            text: 'Autentikasi gagal atau konfigurasi keamanan server belum lengkap.',
+            confirmButtonColor: '#0d6e4f'
+        });
     });
 
     var btn = document.getElementById('backToTop');

@@ -2,22 +2,12 @@
 
 var adminAccess = require('./adminAccess');
 var gateway = require('./sendMessage');
+var adminSecurity = require('./adminSecurity');
 
 var adminEnabled = process.env.GATEWAY_ADMIN_ENABLED !== 'false';
 
 function requireAdmin(req, res, next) {
-  if (!adminEnabled) {
-    return res.status(404).json({ success: false, message: 'Dashboard admin dinonaktifkan.' });
-  }
-
-  req.admin = {
-    username: 'Akses Langsung',
-    role: 'EDP',
-    permissions: adminAccess.permissionsFor('EDP'),
-    directAccess: true
-  };
-
-  return next();
+  return adminSecurity.requireAdminAuth(req, res, next);
 }
 
 function requirePermission(permission) {
@@ -46,6 +36,16 @@ module.exports = function registerAdminApi(app, options) {
 
   if (app.locals && app.locals.ijinDoctorAdminApiMounted) return;
   if (app.locals) app.locals.ijinDoctorAdminApiMounted = true;
+
+  app.get('/admin/api/session', requireAdmin, function (req, res) {
+    noCache(res);
+    return res.json({
+      success: true,
+      username: req.admin.username,
+      role: req.admin.role,
+      permissions: adminAccess.permissionsFor(req.admin.role)
+    });
+  });
 
   app.get('/admin/api/status', requireAdmin, function (req, res) {
     noCache(res);

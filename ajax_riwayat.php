@@ -1,24 +1,21 @@
 <?php
 
 header('Content-Type: application/json; charset=utf-8');
-
-$hostname = "192.168.0.33";
-$username = "admin";
-$password = "admin3dp";
-$database = "rsiklaten";
-
-$koneksi = mysqli_connect($hostname, $username, $password, $database);
-
-if (mysqli_connect_errno()) {
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+require_once __DIR__ . '/php/bootstrap.php';
+rsuik_require_admin(true);
+try {
+    $koneksi = rsuik_db_connect();
+} catch (Throwable $error) {
+    http_response_code(503);
     echo json_encode([
         "draw" => 1, "recordsTotal" => 0,
         "recordsFiltered" => 0, "data" => [],
-        "error" => mysqli_connect_error()
+        "error" => "Database tidak tersedia. Periksa konfigurasi server."
     ]);
     exit();
 }
-
-mysqli_set_charset($koneksi, 'utf8');
+$database = (string)rsuik_env('WA_DB_NAME', 'rsiklaten');
 
 $draw   = isset($_POST['draw'])   ? (int)$_POST['draw']   : 1;
 $start  = isset($_POST['start'])  ? (int)$_POST['start']  : 0;

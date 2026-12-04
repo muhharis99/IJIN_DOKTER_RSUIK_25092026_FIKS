@@ -5,6 +5,9 @@ const mysql = require('mysql');
 const express = require('express');
 const bodyParser = require('body-parser');
 const cors = require('cors');
+const crypto = require('crypto');
+const cloudApi = require('./whatsappCloudApi');
+const { requireAdminAuth, safeEqual } = require('./adminSecurity');
 
 const {
   sendMessage,
@@ -19,18 +22,30 @@ const {
 const app = express();
 const port = Number(process.env.WA_GATEWAY_PORT || 9002);
 
-app.use(cors({ origin: '*' }));
+const allowedOrigins = String(process.env.GATEWAY_ALLOWED_ORIGINS || '')
+  .split(/[;,]/).map(value => value.trim()).filter(Boolean);
+app.set('trust proxy', process.env.TRUST_PROXY === 'true');
+app.use(cors({
+  origin: function (origin, callback) {
+    if (!origin) return callback(null, false);
+    return callback(null, allowedOrigins.includes(origin) ? origin : false);
+  },
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Hub-Signature-256'],
+  maxAge: 600
+}));
 
 app.use(
   bodyParser.json({
-    limit: '5mb'
+    limit: '5mb',
+    verify: (req, res, buffer) => { req.rawBody = Buffer.from(buffer); }
   })
 );
 
 const db = mysql.createPool({
-  host: process.env.WA_DB_HOST || '192.168.0.33',
+  host: process.env.WA_DB_HOST || '127.0.0.1',
   port: Number(process.env.WA_DB_PORT || 3306),
-  user: process.env.WA_DB_USER || 'admin',
+  user: process.env.WA_DB_USER || '',
   password: process.env.WA_DB_PASSWORD || '',
   database: process.env.WA_DB_NAME || 'rsiklaten',
   connectionLimit: Number(process.env.WA_DB_POOL_SIZE || 10),
@@ -55,22 +70,26 @@ function localNumber(number) {
   return n.startsWith('62') ? '0' + n.slice(2) : n;
 }
 
-function updateStatus(number, status) {
+function updateStatusForRecipient(recordIds, number, status) {
+  const ids = [...new Set((Array.isArray(recordIds) ? recordIds : [])
+    .map(value => Number(value))
+    .filter(value => Number.isSafeInteger(value) && value > 0))].slice(0, 5000);
+  if (!ids.length) return Promise.resolve({ affectedRows: 0 });
+  const placeholders = ids.map(() => '?').join(',');
+  const sql = `UPDATE batal_praktek_detil_wa
+                  SET status = ?
+                WHERE id IN (${placeholders})
+                  AND no_hp = ?
+                  AND (status IS NULL OR status = '')`;
   return new Promise((resolve, reject) => {
-    db.query(
-      `UPDATE batal_praktek_detil_wa
-          SET status = ?
-        WHERE no_hp = ?`,
-      [status, localNumber(number)],
-      (err, result) => {
-        if (err) return reject(err);
-        resolve(result);
-      }
-    );
+    db.query(sql, [Number(status), ...ids, localNumber(number)], (err, result) => {
+      if (err) return reject(err);
+      resolve(result);
+    });
   });
 }
 
-app.get('/status', (req, res) => {
+app.get('/status', requireAdminAuth, (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.set('Pragma', 'no-cache');
   res.set('Expires', '0');
@@ -81,7 +100,7 @@ app.get('/status', (req, res) => {
   });
 });
 
-app.get('/health', async (req, res) => {
+app.get('/health', requireAdminAuth, async (req, res) => {
   try {
     await policy.ensureSchema();
 
@@ -98,7 +117,8 @@ app.get('/health', async (req, res) => {
       return res.json({
         success: true,
         database: rows?.[0]?.ok === 1 ? 'up' : 'unknown',
-        policyGuard: 'enabled'
+        policyGuard: 'explicit_opt_in_required',
+        whatsappTransport: cloudApi.isConfigured() ? 'meta_cloud_api_configured' : 'meta_cloud_api_not_configured'
       });
     });
   } catch (err) {
@@ -110,10 +130,54 @@ app.get('/health', async (req, res) => {
   }
 });
 
-app.post('/send', async (req, res) => {
+function verifyMetaWebhookSignature(req) {
+  const appSecret = String(process.env.WA_META_APP_SECRET || '');
+  const signature = String(req.headers['x-hub-signature-256'] || '');
+  if (!appSecret || !signature.startsWith('sha256=') || !req.rawBody) return false;
+  const expected = 'sha256=' + crypto.createHmac('sha256', appSecret).update(req.rawBody).digest('hex');
+  return safeEqual(signature, expected);
+}
+
+app.get('/webhook/whatsapp', (req, res) => {
+  const verifyToken = String(process.env.WA_WEBHOOK_VERIFY_TOKEN || '');
+  const mode = String(req.query['hub.mode'] || '');
+  const token = String(req.query['hub.verify_token'] || '');
+  const challenge = String(req.query['hub.challenge'] || '');
+  if (verifyToken && mode === 'subscribe' && safeEqual(token, verifyToken)) {
+    return res.status(200).type('text/plain').send(challenge);
+  }
+  return res.sendStatus(403);
+});
+
+app.post('/webhook/whatsapp', async (req, res) => {
+  if (!verifyMetaWebhookSignature(req)) return res.sendStatus(401);
+  try {
+    const entries = Array.isArray(req.body && req.body.entry) ? req.body.entry : [];
+    for (const entry of entries) {
+      const changes = Array.isArray(entry.changes) ? entry.changes : [];
+      for (const change of changes) {
+        const messages = Array.isArray(change.value && change.value.messages) ? change.value.messages : [];
+        for (const message of messages) {
+          if (!message || !message.from || !message.text || !message.text.body) continue;
+          await policy.recordInbound(
+            { from: message.from, body: message.text.body },
+            (number, replyText) => cloudApi.sendTextMessage(number, replyText)
+          );
+        }
+      }
+    }
+    return res.sendStatus(200);
+  } catch (error) {
+    console.error('Webhook Meta gagal diproses:', error.code || error.message);
+    return res.sendStatus(500);
+  }
+});
+
+app.post('/send', requireAdminAuth, async (req, res) => {
   const numbers = String(req.body?.numbers || '').trim();
   const message = String(req.body?.message || '').trim();
   const eventKey = String(req.body?.event_key || '').trim().slice(0, 128);
+  const recordIds = Array.isArray(req.body?.record_ids) ? req.body.record_ids : [];
 
   if (!numbers || !message) {
     return res.status(400).json({
@@ -159,7 +223,7 @@ app.post('/send', async (req, res) => {
     );
 
     await Promise.all(
-      results.map(r => updateStatus(r.number, r.status))
+      results.map(r => updateStatusForRecipient(recordIds, r.number, r.status))
     );
 
     const summary = {
@@ -174,8 +238,8 @@ app.post('/send', async (req, res) => {
     return res.json({
       success: true,
       message: summary.sent > 0
-        ? 'Proses selesai.'
-        : 'Tidak ada pesan yang dikirim karena guardrail atau koneksi.',
+        ? 'Proses selesai melalui WhatsApp Business Cloud API.'
+        : 'Tidak ada pesan yang dikirim. Periksa persetujuan penerima dan konfigurasi Cloud API.',
       summary,
       data: results
     });
@@ -203,9 +267,10 @@ const httpServer = app.listen(port, '0.0.0.0', () => {
   console.log('='.repeat(60));
   console.log('🚀 WhatsApp Gateway Server');
   console.log(`📡 API aktif pada port ${port}`);
-  console.log(`🗄️ Database: ${process.env.WA_DB_HOST || '192.168.0.33'}:${process.env.WA_DB_PORT || 3306}/${process.env.WA_DB_NAME || 'rsiklaten'}`);
+  console.log('🗄️ Database: ' + (process.env.WA_DB_HOST && process.env.WA_DB_USER && process.env.WA_DB_PASSWORD ? 'TERKONFIGURASI' : 'BELUM LENGKAP'));
   console.log('🔐 Password database: ' + (process.env.WA_DB_PASSWORD ? 'TERKONFIGURASI' : 'BELUM DIATUR'));
-  console.log('🛡️ Policy guard: ENABLED');
+  console.log('🛡️ Policy guard: EXPLICIT OPT-IN REQUIRED');
+  console.log('📨 Transport: Meta WhatsApp Cloud API only');
   console.log('='.repeat(60));
 });
 

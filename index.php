@@ -1,19 +1,17 @@
 <?php
 
-$host     = '192.168.0.33';
-$user     = 'admin';
-$password = 'admin3dp';
-$database = 'rsiklaten';
-
-$conn = mysqli_connect($host, $user, $password, $database);
-if (!$conn) {
-    die("Koneksi gagal: " . mysqli_connect_error());
+require_once __DIR__ . '/php/bootstrap.php';
+rsuik_require_admin();
+try {
+    $conn = rsuik_db_connect();
+} catch (Throwable $error) {
+    http_response_code(503);
+    exit('Database belum dapat diakses. Periksa konfigurasi server.');
 }
-mysqli_set_charset($conn, 'utf8');
 
 $query = "
     SELECT id, no_hp, pesan
-    FROM rsiklaten.batal_praktek_detil_wa
+    FROM batal_praktek_detil_wa
     WHERE (status IS NULL OR status = '')
       AND no_hp IS NOT NULL AND no_hp != ''
     ORDER BY id ASC
@@ -455,6 +453,7 @@ $pesanFull = "📢 *Pengumuman RSU Islam Klaten*\n\n"
         <div class="card-body-modern">
             <form id="whatsappForm">
                 <input type="hidden" id="eventKey" value="<?php echo htmlspecialchars($eventKey, ENT_QUOTES, 'UTF-8'); ?>">
+                <input type="hidden" id="recordIds" value="<?php echo htmlspecialchars(json_encode($pendingIds), ENT_QUOTES, 'UTF-8'); ?>">
                 <?php if (!empty($data)): ?>
 
                 <div class="mb-3">
@@ -657,7 +656,7 @@ $pesanFull = "📢 *Pengumuman RSU Islam Klaten*\n\n"
 <script src="https://cdn.datatables.net/1.10.24/js/dataTables.bootstrap4.min.js"></script>
 <script src="https://cdn.datatables.net/responsive/2.2.9/js/dataTables.responsive.min.js" defer></script>
 <script src="https://cdn.datatables.net/responsive/2.2.9/js/responsive.bootstrap4.min.js" defer></script>
-<script src="./assets/js/master.js?v=20261012-connection-status" defer></script>
+<script src="./assets/js/master.js?v=20261204-security-cloud-api-1" defer></script>
 
 </body>
 </html>

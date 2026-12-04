@@ -4,6 +4,7 @@ const QRCode = require('qrcode');
 const fs = require('fs');
 const path = require('path');
 const { destroyClientSafely } = require('./clientLifecycle');
+const cloudApi = require('./whatsappCloudApi');
 
 let clientReady = false;
 let initializing = false;
@@ -105,10 +106,18 @@ function getConnectionStatus() {
       platform: info && info.platform ? String(info.platform) : null
     };
   } catch (_) {}
+  const cloudMode = String(process.env.WA_TRANSPORT || 'cloud_api').toLowerCase() === 'cloud_api';
+  const cloudConfigured = cloudMode && cloudApi.isConfigured();
   return {
     ...connectionStatus,
-    ready: Boolean(clientReady && connectionStatus.ready),
-    qrAvailable: Boolean(qrDataUrl && !clientReady),
+    phase: cloudMode ? (cloudConfigured ? 'ready' : 'configuration_required') : 'error',
+    label: cloudMode
+      ? (cloudConfigured ? 'WhatsApp Business Cloud API telah dikonfigurasi.' : 'Cloud API belum dikonfigurasi. Pengiriman tetap dikunci.')
+      : 'Transport WhatsApp Web tidak resmi dinonaktifkan.',
+    state: cloudMode ? 'META_CLOUD_API' : 'UNOFFICIAL_TRANSPORT_DISABLED',
+    ready: cloudConfigured,
+    authenticated: cloudConfigured,
+    qrAvailable: false,
     account,
     sendInProgress,
     events: connectionStatus.events.map(event => ({ ...event }))
@@ -445,213 +454,51 @@ async function ensureConnected() {
 }
 
 async function sendMessage(numbers, message, eventKey = null) {
+  if (String(process.env.WA_TRANSPORT || 'cloud_api').toLowerCase() !== 'cloud_api') {
+    const error = new Error('Pengiriman melalui sesi WhatsApp Web/klien tidak resmi dinonaktifkan. Gunakan WhatsApp Business Platform Cloud API.');
+    error.code = 'UNOFFICIAL_TRANSPORT_DISABLED';
+    throw error;
+  }
   if (sendInProgress) {
     const error = new Error('Pengiriman WhatsApp lain masih berlangsung.');
     error.code = 'SEND_IN_PROGRESS';
     throw error;
   }
+  if (!cloudApi.isConfigured()) {
+    const error = new Error('WhatsApp Cloud API belum dikonfigurasi dengan kredensial Meta, webhook, dan template Utility yang sudah disetujui.');
+    error.code = 'CLOUD_API_NOT_CONFIGURED';
+    throw error;
+  }
+  if (!policyStore) throw new Error('Policy guard belum terinisialisasi. Pengiriman dihentikan.');
+  if (!numbers || !message) throw new Error('Nomor dan pesan wajib diisi.');
+
   sendInProgress = true;
   try {
-
-  if (!clientReady) {
-    const connected = await ensureConnected();
-
-    if (!connected) {
-      throw new Error(
-        'WhatsApp belum READY / CONNECTED. Silakan scan QR atau tunggu koneksi.'
-      );
-    }
-  }
-
-  if (!numbers || !message) {
-    throw new Error('Nomor dan pesan wajib diisi.');
-  }
-
-  const list = String(numbers)
-    .split(',')
-    .map(n => n.trim())
-    .filter(Boolean);
-
-  const results = [];
-
-  console.log(`📨 Total penerima: ${list.length}`);
-
-  for (const originalNumber of list) {
-
-    const intl = normalizeNumber(originalNumber);
-
-    if (!intl) {
-      console.error(`❌ Nomor tidak valid: ${maskNumber(originalNumber)}`);
-
-      results.push({
-        number: originalNumber,
-        status: 2
-      });
-
-      continue;
-    }
-
-    const chatId = `${intl}@c.us`;
-
-    console.log(`\n📤 Memproses nomor: ${maskNumber(intl)}`);
-
-    try {
-      if (!policyStore) {
-        throw new Error('Policy guard belum terinisialisasi. Pengiriman dihentikan.');
-      }
-
-      const guard = await policyStore.canSend(intl, message, eventKey);
-
-      if (!guard.allowed) {
-        console.warn(`🛡️ DITAHAN ${maskNumber(intl)}: ${guard.reason}`);
-
-        results.push({
-          number: intl,
-          status: guard.status,
-          reason: guard.reason
-        });
-
+    const list = [...new Set(String(numbers).split(',').map(n => n.trim()).filter(Boolean))];
+    const results = [];
+    for (const originalNumber of list) {
+      const intl = normalizeNumber(originalNumber);
+      if (!intl) {
+        results.push({ number: originalNumber, status: 2, reason: 'invalid_number' });
         continue;
       }
-
-      const connected = await ensureConnected();
-
-      if (!connected) {
-        throw new Error(
-          'WhatsApp terputus sebelum pengiriman.'
-        );
-      }
-
-      let isRegistered = false;
-
       try {
-        isRegistered = await client.isRegisteredUser(chatId);
-      } catch (err) {
-        console.warn(
-          `⚠️ Gagal mengecek nomor ${intl}:`,
-          err.message
-        );
-
-        // Kita tetap coba kirim.
-        isRegistered = true;
-      }
-
-      if (!isRegistered) {
-        console.warn(
-          `⚠️ Nomor ${intl} tidak terdaftar di WhatsApp`
-        );
-
-        results.push({
-          number: intl,
-          status: 2
-        });
-
-        continue;
-      }
-
-      let sent = false;
-
-      for (let attempt = 1; attempt <= 2; attempt++) {
-
-        try {
-
-          console.log(
-            `📨 Attempt ${attempt}/2 -> ${maskNumber(intl)}`
-          );
-
-          // PENTING:
-          // Jangan gunakan { sendSeen: false }
-          await client.sendMessage(
-            chatId,
-            message
-          );
-
-          console.log(
-            `✅ BERHASIL terkirim ke ${maskNumber(intl)}`
-          );
-
-          // Logging tidak boleh membuat pesan yang sudah terkirim
-          // dicoba ulang atau dianggap gagal.
-          try {
-            await policyStore.recordOutbound(intl, message, 1, null, eventKey);
-          } catch (logErr) {
-            console.error('⚠️ Pesan sudah terkirim, tetapi log database gagal:', logErr.message);
-          }
-
-          results.push({
-            number: intl,
-            status: 1,
-            reason: 'sent'
-          });
-
-          sent = true;
-
-          break;
-
-        } catch (err) {
-
-          console.error(
-            `❌ Gagal attempt ${attempt} ke ${maskNumber(intl)}:`,
-            err.message
-          );
-
-          if (attempt === 1) {
-            console.log(
-              '⏳ Tunggu 5 detik sebelum retry...'
-            );
-
-            await delay(5000);
-
-            const connectedAfterError =
-              await ensureConnected();
-
-            if (!connectedAfterError) {
-              throw new Error(
-                'WhatsApp terputus setelah gagal mengirim.'
-              );
-            }
-          } else {
-            throw err;
-          }
+        const guard = await policyStore.canSend(intl, message, eventKey);
+        if (!guard.allowed) {
+          results.push({ number: intl, status: guard.status, reason: guard.reason });
+          continue;
         }
-      }
-
-
-      if (!sent) {
-        throw new Error('Gagal mengirim pesan.');
-      }
-
-    } catch (err) {
-
-      console.error(
-        `❌ FINAL ERROR ${maskNumber(originalNumber)}:`,
-        err.message
-      );
-
-      results.push({
-        number: intl,
-        status: 2,
-        reason: 'send_failed'
-      });
-
-      if (policyStore) {
-        try {
-          await policyStore.recordOutbound(intl, message, 2, err.message, eventKey);
-        } catch (logErr) {
-          console.error('❌ Gagal mencatat kegagalan pengiriman:', logErr.message);
-        }
+        const sent = await cloudApi.sendTemplateMessage(intl, message);
+        try { await policyStore.recordOutbound(intl, message, 1, null, eventKey); }
+        catch (logError) { console.error('Pesan terkirim tetapi log audit gagal disimpan:', logError.message); }
+        results.push({ number: intl, status: 1, reason: 'sent', provider: sent.provider, message_id: sent.messageId });
+      } catch (error) {
+        console.error('Pengiriman gagal ke', maskNumber(intl), error.code || 'META_CLOUD_API_ERROR');
+        try { await policyStore.recordOutbound(intl, message, 2, error.code || 'cloud_api_error', eventKey); } catch (_) {}
+        results.push({ number: intl, status: 2, reason: error.code || 'cloud_api_error' });
       }
     }
-
-
-    /*
-     * Delay antar nomor.
-     * 7 detik seperti sistem lama.
-     */
-    await delay(7000);
-  }
-
-  return results;
+    return results;
   } finally {
     sendInProgress = false;
   }
@@ -774,25 +621,41 @@ async function replaceWhatsAppClient(options) {
 }
 
 async function restartConnection() {
-  return replaceWhatsAppClient({ logout: false });
+  const error = new Error('Restart QR tidak tersedia pada WhatsApp Business Cloud API. Kelola koneksi melalui Meta Business Manager.');
+  error.code = 'QR_NOT_SUPPORTED';
+  throw error;
 }
 
 async function requestNewQr() {
-  if (clientReady && connectionStatus.ready) {
-    throw new Error('WhatsApp sudah READY. Gunakan Logout & Ganti Nomor untuk memulai pairing nomor baru.');
-  }
-  return replaceWhatsAppClient({ logout: false });
+  const error = new Error('WhatsApp Business Cloud API tidak menggunakan QR pairing.');
+  error.code = 'QR_NOT_SUPPORTED';
+  throw error;
 }
 
 async function logoutAndSwitchAccount() {
-  return replaceWhatsAppClient({ logout: true });
+  const error = new Error('Pergantian perangkat Cloud API dikelola melalui Meta Business Manager, bukan QR pairing lokal.');
+  error.code = 'QR_NOT_SUPPORTED';
+  throw error;
 }
 
 function getQrDataUrl() {
   return qrDataUrl;
 }
 
-initializeClient();
+const cloudApiReady = String(process.env.WA_TRANSPORT || 'cloud_api').toLowerCase() === 'cloud_api' && cloudApi.isConfigured();
+updateConnectionStatus({
+  phase: cloudApiReady ? 'ready' : 'configuration_required',
+  label: cloudApiReady
+    ? 'WhatsApp Business Cloud API terkonfigurasi.'
+    : 'Cloud API belum dikonfigurasi. Pengiriman otomatis dikunci sampai seluruh kredensial dan template resmi tersedia.',
+  authenticated: cloudApiReady,
+  ready: cloudApiReady,
+  state: 'META_CLOUD_API',
+  qrAvailable: false,
+  loadingPercent: null,
+  loadingMessage: ''
+}, cloudApiReady ? 'Mode resmi Meta Cloud API aktif.' : 'Menunggu konfigurasi Meta Cloud API dan template yang disetujui.', cloudApiReady ? 'success' : 'warning');
+
 
 
 module.exports = {
