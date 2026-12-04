@@ -1,55 +1,9 @@
 'use strict';
 
-var crypto = require('crypto');
 var adminAccess = require('./adminAccess');
 var gateway = require('./sendMessage');
 
-var sessions = new Map();
-var sessionTtl = 8 * 60 * 60 * 1000;
 var adminEnabled = process.env.GATEWAY_ADMIN_ENABLED !== 'false';
-var adminAccounts = adminAccess.createAccounts(process.env);
-var adminToken = process.env.GATEWAY_ADMIN_TOKEN || '';
-var edpAdminUser = process.env.GATEWAY_ADMIN_EDP_USER || 'EDP';
-
-function safeEqual(leftValue, rightValue) {
-  var left = Buffer.from(String(leftValue || ''));
-  var right = Buffer.from(String(rightValue || ''));
-  return left.length === right.length && crypto.timingSafeEqual(left, right);
-}
-
-function readBearerToken(req) {
-  return String(req.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
-}
-
-function identityFor(req) {
-  var token = readBearerToken(req);
-  if (!token) return null;
-
-  if (adminToken && safeEqual(token, adminToken)) {
-    return {
-      username: edpAdminUser,
-      role: 'EDP',
-      permissions: adminAccess.permissionsFor('EDP'),
-      token: true
-    };
-  }
-
-  var session = sessions.get(token);
-  if (!session || typeof session !== 'object') return null;
-  if (session.expiresAt < Date.now()) {
-    sessions.delete(token);
-    return null;
-  }
-
-  session.expiresAt = Date.now() + sessionTtl;
-  sessions.set(token, session);
-
-  return {
-    username: session.username,
-    role: session.role,
-    permissions: adminAccess.permissionsFor(session.role)
-  };
-}
 
 function requireAdmin(req, res, next) {
   if (!adminEnabled) {
@@ -97,54 +51,6 @@ module.exports = function registerAdminApi(app, options) {
 
   if (app.locals && app.locals.ijinDoctorAdminApiMounted) return;
   if (app.locals) app.locals.ijinDoctorAdminApiMounted = true;
-
-  app.post('/admin/login', function (req, res) {
-    if (!adminEnabled) {
-      return res.status(404).json({ success: false, message: 'Dashboard admin dinonaktifkan.' });
-    }
-
-    if (!adminAccounts.length && !adminToken) {
-      return res.status(503).json({
-        success: false,
-        code: 'ADMIN_NOT_CONFIGURED',
-        message: 'Akun dashboard belum dikonfigurasi. Atur GATEWAY_ADMIN_LAB_PASSWORD dan GATEWAY_ADMIN_EDP_PASSWORD pada file .env.'
-      });
-    }
-
-    var username = String(req.body && req.body.username || '').trim();
-    var password = String(req.body && req.body.password || '');
-    var identity = adminAccess.authenticate(username, password, adminAccounts, adminToken, edpAdminUser);
-    if (!identity) {
-      return res.status(401).json({ success: false, message: 'Username atau password salah.' });
-    }
-
-    var token = crypto.randomBytes(32).toString('hex');
-    sessions.set(token, {
-      username: identity.username,
-      role: identity.role,
-      expiresAt: Date.now() + sessionTtl
-    });
-
-    noCache(res);
-    return res.json({
-      success: true,
-      message: 'Login berhasil.',
-      token: token,
-      expiresIn: sessionTtl,
-      admin: {
-        username: identity.username,
-        role: identity.role,
-        permissions: adminAccess.permissionsFor(identity.role)
-      }
-    });
-  });
-
-  app.post('/admin/logout', requireAdmin, function (req, res) {
-    var token = readBearerToken(req);
-    if (token) sessions.delete(token);
-    noCache(res);
-    return res.json({ success: true, message: 'Logout berhasil.' });
-  });
 
   app.get('/admin/api/session', requireAdmin, function (req, res) {
     noCache(res);
