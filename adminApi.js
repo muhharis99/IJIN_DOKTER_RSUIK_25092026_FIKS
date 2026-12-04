@@ -56,12 +56,18 @@ function requireAdmin(req, res, next) {
     return res.status(404).json({ success: false, message: 'Dashboard admin dinonaktifkan.' });
   }
 
-  var identity = identityFor(req);
-  if (!identity) {
-    return res.status(401).json({ success: false, code: 'AUTH_REQUIRED', message: 'Silakan login kembali.' });
-  }
+  /*
+   * Izin Dokter dashboard is intentionally configured for direct access:
+   * no username, password, cookie or bearer token is required.
+   * The application runs with full dashboard permissions for this deployment.
+   */
+  req.admin = {
+    username: 'Akses Langsung',
+    role: 'EDP',
+    permissions: adminAccess.permissionsFor('EDP'),
+    directAccess: true
+  };
 
-  req.admin = identity;
   return next();
 }
 
