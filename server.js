@@ -1,3 +1,6 @@
+const loadEnv = require('./loadEnv');
+loadEnv();
+
 const mysql = require('mysql');
 const express = require('express');
 const bodyParser = require('body-parser');
@@ -28,7 +31,7 @@ const db = mysql.createPool({
   host: process.env.WA_DB_HOST || '192.168.0.33',
   port: Number(process.env.WA_DB_PORT || 3306),
   user: process.env.WA_DB_USER || 'admin',
-  password: process.env.WA_DB_PASSWORD || 'admin3dp',
+  password: process.env.WA_DB_PASSWORD || '',
   database: process.env.WA_DB_NAME || 'rsiklaten',
   connectionLimit: Number(process.env.WA_DB_POOL_SIZE || 10),
   waitForConnections: true,
@@ -185,6 +188,9 @@ app.post('/send', async (req, res) => {
     });
   }
 });
+
+// Admin dashboard APIs share this server and its existing port 3000.
+require('./adminApi')(app, { db: db });
 
 (async () => {
   try {
