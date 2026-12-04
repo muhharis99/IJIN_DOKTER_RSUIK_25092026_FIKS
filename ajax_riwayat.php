@@ -130,6 +130,8 @@ $rows = [];
 while ($row = mysqli_fetch_assoc($dataResult)) {
     if ($row['status'] == 1) {
         $badge = "<span class='badge-status sent'><i class='bi bi-check-circle-fill'></i> Terkirim</span>";
+    } elseif ($row['status'] == 6) {
+        $badge = "<span class='badge-status unknown'><i class='bi bi-cloud-arrow-up'></i> Diterima Meta</span>";
     } elseif ($row['status'] == 2) {
         $badge = "<span class='badge-status failed'><i class='bi bi-x-circle-fill'></i> Gagal</span>";
     } elseif ($row['status'] == 3) {
@@ -170,6 +172,7 @@ while ($row = mysqli_fetch_assoc($dataResult)) {
 $summary = [
     "total" => 0,
     "sent" => 0,
+    "accepted" => 0,
     "failed" => 0,
     "blocked" => 0,
     "optout" => 0,
@@ -180,6 +183,7 @@ $summary = [
 $summarySql = "SELECT
     COUNT(*) AS total,
     COALESCE(SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END), 0) AS sent,
+    COALESCE(SUM(CASE WHEN status = 6 THEN 1 ELSE 0 END), 0) AS accepted,
     COALESCE(SUM(CASE WHEN status = 2 THEN 1 ELSE 0 END), 0) AS failed,
     COALESCE(SUM(CASE WHEN status = 3 THEN 1 ELSE 0 END), 0) AS blocked,
     COALESCE(SUM(CASE WHEN status = 4 THEN 1 ELSE 0 END), 0) AS optout,

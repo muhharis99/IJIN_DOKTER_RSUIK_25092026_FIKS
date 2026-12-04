@@ -76,7 +76,7 @@ async function sendMessage(recipients, eventKey = null) {
       const recordIds = Array.isArray(recipient && recipient.recordIds)
         ? recipient.recordIds.map(Number).filter(id => Number.isSafeInteger(id) && id > 0)
         : [];
-      if (!number || !message || !recordIds.length) {
+      if (!number || !message) {
         results.push({ number: number || '', status: 2, reason: 'invalid_recipient_payload', recordIds });
         continue;
       }
@@ -99,7 +99,7 @@ async function sendMessage(recipients, eventKey = null) {
         }
         results.push({
           number,
-          status: 1,
+          status: 6,
           reason: 'accepted_by_meta',
           provider: response.provider,
           messageId: response.messageId,

@@ -52,12 +52,7 @@ mysqli_close($conn);
 
 $pesanFull = "📢 *Pengumuman RSU Islam Klaten*\\n\\n"
            . "Assalâmu'alaikum wr wb\\n\\n"
-           . "Kami menyampaikan informasi perubahan jadwal praktik dokter yang relevan untuk Anda.\\n\\n"
-           . "Mohon maaf atas ketidaknyamanannya. Terima kasih.\\n\\n"
-           . "Wassalamu'alaikum wr wb\\n"
-           . "—\\n\\n"
-           . "*RSU Islam Klaten*\\n"
-           . "_Ramah, Amanah, Profesional, Islami_ (RAPI)";
+           . "Kami menyampaikan informasi perubahan jadwal praktik dokter yang relevan untuk Anda:";
 ?>
 <!DOCTYPE html>
 <html lang="id">

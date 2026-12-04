@@ -101,11 +101,21 @@ function getRecipientRows(recordIds) {
   });
 }
 
+function cleanScheduleDetail(value) {
+  return String(value || '')
+    .replace(/^Assalamu'alaikum\\.?\\s*/i, '')
+    .replace(/^Assal[aâ]mu'alaikum(?: wr wb)?\\s*/i, '')
+    .replace(/^Kami beritahukan bahwa(?: praktek)?\\s*/i, '')
+    .replace(/^Kami sampaikan bahwa(?: praktek)?\\s*/i, '')
+    .replace(/Mohon ma'?af atas ketidaknyamanannya\\.?\\s*(?:Mks \\(RSI KLATEN\\))?/ig, '')
+    .trim();
+}
+
 function buildRecipientMessages(rows, intro) {
   const grouped = new Map();
   for (const row of rows) {
     const number = require('./sendMessage').normalizeNumber(row.no_hp);
-    const detail = String(row.pesan || '').trim();
+    const detail = cleanScheduleDetail(row.pesan);
     if (!number || !detail) continue;
     if (!grouped.has(number)) grouped.set(number, { number, recordIds: [], details: [] });
     const group = grouped.get(number);
@@ -118,7 +128,10 @@ function buildRecipientMessages(rows, intro) {
     message: [
       String(intro || '').trim(),
       'Rincian perubahan jadwal praktik:',
-      group.details.map((detail, index) => (index + 1) + '. ' + detail).join('\\n')
+      group.details.map((detail, index) => (index + 1) + '. ' + detail).join('\\n'),
+      'Mohon maaf atas ketidaknyamanannya. Terima kasih.',
+      'Wassalamu\\'alaikum wr wb',
+      'RSU Islam Klaten — Ramah, Amanah, Profesional, Islami (RAPI)'
     ].filter(Boolean).join('\\n\\n')
   }));
 }
@@ -296,6 +309,7 @@ app.post('/send', requireAdminAuth, async (req, res) => {
     const summary = {
       total: results.length,
       sent: results.filter(row => row.status === 1).length,
+      accepted: results.filter(row => row.status === 6).length,
       failed: results.filter(row => row.status === 2).length,
       blocked: results.filter(row => row.status === 3).length,
       optedOut: results.filter(row => row.status === 4).length,
@@ -304,8 +318,8 @@ app.post('/send', requireAdminAuth, async (req, res) => {
 
     return res.json({
       success: true,
-      message: summary.sent > 0
-        ? 'Permintaan diterima Meta untuk diproses. Status delivered/read diperbarui dari webhook.'
+      message: (summary.sent + summary.accepted) > 0
+        ? 'Permintaan diterima Meta. Status terkirim/failed diperbarui dari webhook.'
         : 'Tidak ada pesan yang dikirim. Periksa persetujuan penerima, detail data, dan konfigurasi Cloud API.',
       summary,
       data: results.map(({ number, status, reason, messageId }) => ({

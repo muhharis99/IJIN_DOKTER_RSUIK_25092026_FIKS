@@ -394,7 +394,10 @@ $(document).ready(function () {
                     if (sendResult.success) {
                         var berhasil = sendResult.data
                             ? sendResult.data.filter(function (r) { return r.status === 1; }).length
-                            : totalNumbers;
+                            : 0;
+                        var diterimaMeta = sendResult.data
+                            ? sendResult.data.filter(function (r) { return r.status === 6; }).length
+                            : 0;
                         var gagal = sendResult.data
                             ? sendResult.data.filter(function (r) { return r.status === 2; }).length
                             : 0;
@@ -411,7 +414,8 @@ $(document).ready(function () {
                         Swal.fire({
                             icon:  gagal > 0 ? 'warning' : (berhasil > 0 ? 'success' : 'info'),
                             title: 'Proses Selesai',
-                            html:  '<p>✅ Berhasil: <strong>' + berhasil + '</strong> nomor</p>' +
+                            html:  '<p>✅ Terkirim: <strong>' + berhasil + '</strong> nomor</p>' +
+                                   (diterimaMeta > 0 ? '<p>☁️ Diterima Meta, menunggu status: <strong>' + diterimaMeta + '</strong> nomor</p>' : '') +
                                    (gagal > 0 ? '<p>❌ Gagal: <strong>' + gagal + '</strong> nomor</p>' : '') +
                                    (ditahan > 0 ? '<p>🛡️ Ditahan: <strong>' + ditahan + '</strong> nomor</p>' : '') +
                                    (optout > 0 ? '<p>🚫 Opt-out: <strong>' + optout + '</strong> nomor</p>' : '') +
