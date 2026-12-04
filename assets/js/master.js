@@ -72,7 +72,7 @@ $(document).ready(function () {
             $notices.wrapAll('<div class="notice-stack"></div>');
         }
 
-        var $brandTitle = $nav.find('.navbar-brand').contents().filter(function () {
+        var $brandTitle = $nav.find('.navbar-brand > div').last().contents().filter(function () {
             return this.nodeType === 3 && $.trim(this.nodeValue) !== '';
         }).first();
         if ($brandTitle.length) {
