@@ -529,6 +529,7 @@ $(document).ready(function () {
             $('#qrPlaceholder').show().text('WhatsApp sudah terhubung dan siap digunakan.');
         } else if (status.qrAvailable) {
             $('#qrPlaceholder').hide();
+            if (!$('#qrImage').attr('src')) loadGatewayQr();
         }
 
         var $events = $('#diagnosticEvents').empty();
@@ -687,7 +688,7 @@ $(document).ready(function () {
             if (!result.isConfirmed) return;
             adminRequest('POST', '/admin/api/logout-account', { confirm: 'LOGOUT' }).done(function (response) {
                 Swal.fire('Sesi dihapus', response.message || 'Pindai QR untuk nomor baru.', 'success');
-                $('#qrImage').hide();
+                $('#qrImage').hide().removeAttr('src');
                 $('#qrPlaceholder').show().text('Scan QR dengan nomor WhatsApp pengganti.');
                 refreshGatewayDashboard();
             }).fail(function (xhr) {
