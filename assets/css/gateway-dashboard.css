@@ -579,7 +579,7 @@ body.rsuik-dashboard-page {
 }
 body.rsuik-dashboard-page * { box-sizing: border-box; }
 .app-shell {
-  width: min(1200px, calc(100% - 38px));
+  width: min(1280px, calc(100% - 40px));
   min-height: calc(100vh - 2px);
   margin: 0 auto;
   padding: 0 12px;
@@ -785,7 +785,7 @@ body.rsuik-dashboard-page button.btn,
 .topbar .btn-scan-top:hover { border-color: var(--lab-coral-dark); background: var(--lab-coral-dark); color: #fff; }
 
 @media (max-width: 1100px) {
-  .app-shell { width: min(1200px, calc(100% - 24px)); }
+  .app-shell { width: min(1280px, calc(100% - 24px)); }
   .workspace { grid-template-columns: minmax(220px, 29%) minmax(0,1fr); gap: 16px; }
   .tabs .tab-button { padding-inline: 4px; font-size: 9px; }
 }
@@ -813,3 +813,7 @@ body.rsuik-dashboard-page button.btn,
   #panelSend .card-body-modern { padding: 8px; }
   #panelSend textarea.form-control-modern { min-height: 170px; }
 }
+
+
+/* Match LAB header: centered title and right-aligned account context. */
+.topbar .btn-scan-top { display: none !important; }
