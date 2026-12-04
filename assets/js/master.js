@@ -839,11 +839,11 @@ $(document).ready(function () {
     style.id = styleId;
     style.textContent = [
         'html { min-height: 100%; background: #f5f5f5; }',
-        'body { width: min(1177px, calc(100% - 36px)); min-height: 100vh; margin: 0 auto; border-left: 1px solid #d8d8d8; border-right: 1px solid #d8d8d8; background: #fff; overflow-x: hidden; }',
+        'body { box-sizing: border-box; width: min(1177px, calc(100vw - 36px)) !important; min-height: 100vh; margin-left: max(18px, calc((100vw - 1177px) / 2)) !important; margin-right: 0 !important; border-left: 1px solid #d8d8d8; border-right: 1px solid #d8d8d8; background: #fff; overflow-x: hidden; }',
         '.navbar, .page-wrapper, footer { width: 100%; }',
         '.page-wrapper { max-width: none; }',
         'footer { margin: 2rem 0 0; }',
-        '@media (max-width: 680px) { body { width: 100%; border-left: 0; border-right: 0; } }'
+        '@media (max-width: 680px) { body { width: 100% !important; margin-left: 0 !important; margin-right: 0 !important; border-left: 0; border-right: 0; } }'
     ].join('\n');
 
     document.head.appendChild(style);
