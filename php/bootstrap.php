@@ -77,11 +77,11 @@ function rsuik_require_admin($json = false) {
     }
 }
 
-function rsuik_db_connect() {
-    $host = (string)rsuik_env('WA_DB_HOST', '');
+function rsuik_db_connect($databaseOverride = null) {
+    $host = (string)rsuik_env('WA_DB_HOST', '192.168.0.33');
     $user = (string)rsuik_env('WA_DB_USER', '');
     $password = (string)rsuik_env('WA_DB_PASSWORD', '');
-    $database = (string)rsuik_env('WA_DB_NAME', '');
+    $database = (string)($databaseOverride ?: rsuik_env('WA_DB_NAME', 'rsiklaten'));
     $port = (int)rsuik_env('WA_DB_PORT', '3306');
     if ($host === '' || $user === '' || $password === '' || $database === '') {
         throw new RuntimeException('Konfigurasi database belum lengkap.');

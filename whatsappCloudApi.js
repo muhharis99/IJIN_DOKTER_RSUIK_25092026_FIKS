@@ -10,10 +10,14 @@ function getConfig() {
     webhookVerifyToken: String(process.env.WA_WEBHOOK_VERIFY_TOKEN || '').trim()
   };
 }
+function validGraphVersion(value) {
+  const parts = String(value || '').split('.');
+  return parts.length === 2 && parts[0][0] === 'v'
+    && /^[0-9]+$/.test(parts[0].slice(1)) && /^[0-9]+$/.test(parts[1]);
+}
 function isConfigured() {
   const c = getConfig();
-  return /^v\\d+\\.\\d+$/.test(c.version)
-    && Boolean(c.phoneNumberId && c.accessToken && c.templateName && c.templateLanguage && c.appSecret && c.webhookVerifyToken);
+  return validGraphVersion(c.version) && Boolean(c.phoneNumberId && c.accessToken && c.templateName && c.templateLanguage && c.appSecret && c.webhookVerifyToken);
 }
 async function graphRequest(payload) {
   const c = getConfig();
@@ -22,23 +26,30 @@ async function graphRequest(payload) {
     error.code = 'CLOUD_API_NOT_CONFIGURED';
     throw error;
   }
-  if (typeof fetch !== 'function') {
-    const error = new Error('Runtime Node.js membutuhkan fetch bawaan (Node.js 18 atau lebih baru).');
+  if (typeof fetch !== 'function' || typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function') {
+    const error = new Error('Runtime Node.js membutuhkan fetch dan AbortSignal.timeout (Node.js 18.17+).');
     error.code = 'FETCH_UNAVAILABLE';
     throw error;
   }
-  const response = await fetch('https://graph.facebook.com/' + c.version + '/' + encodeURIComponent(c.phoneNumberId) + '/messages', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + c.accessToken, 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(20000)
-  });
+  let response;
+  try {
+    response = await fetch('https://graph.facebook.com/' + c.version + '/' + encodeURIComponent(c.phoneNumberId) + '/messages', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + c.accessToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(20000)
+    });
+  } catch (cause) {
+    const error = new Error('Koneksi ke Meta Graph API gagal. Periksa jaringan gateway.');
+    error.code = 'META_NETWORK_ERROR';
+    error.cause = cause;
+    throw error;
+  }
   let body = {};
   try { body = await response.json(); } catch (_) {}
   if (!response.ok) {
-    const message = body && body.error && body.error.message ? String(body.error.message) : 'Meta Graph API menolak permintaan pengiriman.';
-    const error = new Error(message);
-    error.code = body && body.error && body.error.code ? String(body.error.code) : 'META_CLOUD_API_ERROR';
+    const error = new Error(body?.error?.message || 'Meta Graph API menolak permintaan pengiriman.');
+    error.code = body?.error?.code ? String(body.error.code) : 'META_CLOUD_API_ERROR';
     error.httpStatus = response.status;
     throw error;
   }
@@ -47,35 +58,43 @@ async function graphRequest(payload) {
 async function sendTemplateMessage(number, message) {
   const c = getConfig();
   if (!isConfigured()) {
-    const error = new Error('Cloud API belum siap. Lengkapi Phone Number ID, Access Token, template yang disetujui, dan webhook Meta.');
+    const error = new Error('Cloud API belum siap. Lengkapi kredensial Meta dan template pesan yang sudah disetujui.');
     error.code = 'CLOUD_API_NOT_CONFIGURED';
     throw error;
   }
   const text = String(message || '').trim();
   if (!text || text.length > 1024) {
-    const error = new Error('Isi parameter template harus 1–1024 karakter.');
+    const error = new Error('Parameter isi template harus 1–1024 karakter.');
     error.code = 'INVALID_TEMPLATE_PARAMETER';
+    throw error;
+  }
+  const recipient = String(number || '').replace(/[^0-9]/g, '');
+  if (!recipient) {
+    const error = new Error('Nomor tujuan tidak valid.');
+    error.code = 'INVALID_NUMBER';
     throw error;
   }
   const result = await graphRequest({
     messaging_product: 'whatsapp',
     recipient_type: 'individual',
-    to: String(number).replace(/\\D/g, ''),
+    to: recipient,
     type: 'template',
     template: { name: c.templateName, language: { code: c.templateLanguage }, components: [{ type: 'body', parameters: [{ type: 'text', text }] }] }
   });
-  return { provider: 'meta_cloud_api', messageId: result && result.messages && result.messages[0] ? result.messages[0].id || null : null };
+  return { provider: 'meta_cloud_api', messageId: result?.messages?.[0]?.id || null };
 }
 async function sendTextMessage(number, message) {
   const text = String(message || '').trim();
-  if (!text || text.length > 4096) throw new Error('Pesan balasan otomatis tidak valid.');
+  if (!text || text.length > 4096) throw new Error('Balasan otomatis tidak valid.');
+  const recipient = String(number || '').replace(/[^0-9]/g, '');
+  if (!recipient) throw new Error('Nomor tujuan tidak valid.');
   const result = await graphRequest({
     messaging_product: 'whatsapp',
     recipient_type: 'individual',
-    to: String(number).replace(/\\D/g, ''),
+    to: recipient,
     type: 'text',
     text: { preview_url: false, body: text }
   });
-  return { provider: 'meta_cloud_api', messageId: result && result.messages && result.messages[0] ? result.messages[0].id || null : null };
+  return { provider: 'meta_cloud_api', messageId: result?.messages?.[0]?.id || null };
 }
-module.exports = { isConfigured, sendTemplateMessage, sendTextMessage, getConfig };
+module.exports = { isConfigured, sendTemplateMessage, sendTextMessage, getConfig, validGraphVersion };
