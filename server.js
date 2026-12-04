@@ -103,11 +103,11 @@ function getRecipientRows(recordIds) {
 
 function cleanScheduleDetail(value) {
   return String(value || '')
-    .replace(/^Assalamu'alaikum\\.?\\s*/i, '')
-    .replace(/^Assal[aâ]mu'alaikum(?: wr wb)?\\s*/i, '')
-    .replace(/^Kami beritahukan bahwa(?: praktek)?\\s*/i, '')
-    .replace(/^Kami sampaikan bahwa(?: praktek)?\\s*/i, '')
-    .replace(/Mohon ma'?af atas ketidaknyamanannya\\.?\\s*(?:Mks \\(RSI KLATEN\\))?/ig, '')
+    .replace(/^Assalamu'alaikum\.?\s*/i, '')
+    .replace(/^Assal[aâ]mu'alaikum(?: wr wb)?\s*/i, '')
+    .replace(/^Kami beritahukan bahwa(?: praktek)?\s*/i, '')
+    .replace(/^Kami sampaikan bahwa(?: praktek)?\s*/i, '')
+    .replace(/Mohon ma'?af atas ketidaknyamanannya\.?\s*(?:Mks \(RSI KLATEN\))?/ig, '')
     .trim();
 }
 
@@ -128,11 +128,11 @@ function buildRecipientMessages(rows, intro) {
     message: [
       String(intro || '').trim(),
       'Rincian perubahan jadwal praktik:',
-      group.details.map((detail, index) => (index + 1) + '. ' + detail).join('\\n'),
+      group.details.map((detail, index) => (index + 1) + '. ' + detail).join('\n'),
       'Mohon maaf atas ketidaknyamanannya. Terima kasih.',
-      'Wassalamu\\'alaikum wr wb',
+      "Wassalamu'alaikum wr wb",
       'RSU Islam Klaten — Ramah, Amanah, Profesional, Islami (RAPI)'
-    ].filter(Boolean).join('\\n\\n')
+    ].filter(Boolean).join('\n\n')
   }));
 }
 

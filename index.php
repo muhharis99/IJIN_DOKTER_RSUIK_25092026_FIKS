@@ -50,8 +50,8 @@ $eventKey = hash('sha256', $eventKeySource);
 
 mysqli_close($conn);
 
-$pesanFull = "📢 *Pengumuman RSU Islam Klaten*\\n\\n"
-           . "Assalâmu'alaikum wr wb\\n\\n"
+$pesanFull = "📢 *Pengumuman RSU Islam Klaten*\n\n"
+           . "Assalâmu'alaikum wr wb\n\n"
            . "Kami menyampaikan informasi perubahan jadwal praktik dokter yang relevan untuk Anda:";
 ?>
 <!DOCTYPE html>

@@ -229,8 +229,8 @@ function createPolicyStore(pool) {
     };
     const support = String(process.env.WA_SUPPORT_CONTACT_TEXT || '').trim();
     const privacyUrl = String(process.env.WA_PRIVACY_POLICY_URL || '').trim();
-    const helpLine = support ? '\\n\\nBantuan petugas: ' + support : '';
-    const privacyLine = privacyUrl ? '\\nKebijakan privasi: ' + privacyUrl : '';
+    const helpLine = support ? '\n\nBantuan petugas: ' + support : '';
+    const privacyLine = privacyUrl ? '\nKebijakan privasi: ' + privacyUrl : '';
 
     if (OPT_OUT_WORDS.has(body)) {
       await setOptOut(noHp, 'whatsapp_inbound:STOP');
@@ -246,8 +246,8 @@ function createPolicyStore(pool) {
       await setOptInPending(noHp, 'whatsapp_inbound:DAFTAR');
       try {
         await reply(
-          'Konfirmasi persetujuan WhatsApp — RSU Islam Klaten.\\n\\n' +
-          'Kami hanya akan mengirim notifikasi layanan mengenai perubahan jadwal praktik dokter melalui WhatsApp. Pesan ini bukan promosi dan tidak berisi diagnosis atau rekam medis.\\n\\n' +
+          'Konfirmasi persetujuan WhatsApp — RSU Islam Klaten.\n\n' +
+          'Kami hanya akan mengirim notifikasi layanan mengenai perubahan jadwal praktik dokter melalui WhatsApp. Pesan ini bukan promosi dan tidak berisi diagnosis atau rekam medis.\n\n' +
           'Balas SETUJU untuk menyetujui kategori pesan tersebut. Balas STOP untuk membatalkan. Persetujuan dapat dicabut kapan saja.' +
           privacyLine + helpLine
         );

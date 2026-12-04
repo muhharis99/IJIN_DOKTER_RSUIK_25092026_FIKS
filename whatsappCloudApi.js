@@ -19,8 +19,15 @@ function validGraphVersion(value) {
 }
 function isConfigured() {
   const c = getConfig();
-  return validGraphVersion(c.version) && Boolean(c.phoneNumberId && c.accessToken && c.templateName && c.templateLanguage && c.appSecret && c.webhookVerifyToken && /^https:\\/\\//i.test(c.privacyPolicyUrl) && c.supportContactText);
+  const validSupport = /(?:\+?[0-9][0-9 ()-]{7,}|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|https:\/\/\S+)/i.test(c.supportContactText)
+    && !/CHANGE_TO|kanal resmi rumah sakit/i.test(c.supportContactText);
+  const validPrivacyUrl = /^https:\/\/.+/i.test(c.privacyPolicyUrl)
+    && !/CHANGE_TO|example\.com/i.test(c.privacyPolicyUrl);
+  return validGraphVersion(c.version)
+    && Boolean(c.phoneNumberId && c.accessToken && c.templateName && c.templateLanguage
+      && c.appSecret && c.webhookVerifyToken && validPrivacyUrl && validSupport);
 }
+
 async function graphRequest(payload) {
   const c = getConfig();
   if (!c.phoneNumberId || !c.accessToken) {

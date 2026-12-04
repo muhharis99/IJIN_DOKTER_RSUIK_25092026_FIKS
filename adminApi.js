@@ -126,7 +126,7 @@ module.exports = function registerAdminApi(app, options) {
         recordIds: []
       }], 'ADMIN-TEST-' + Date.now());
       var resultRows = Array.isArray(result) ? result : [];
-      var sentCount = resultRows.filter(function (row) { return Number(row.status) === 1; }).length;
+      var sentCount = resultRows.filter(function (row) { return Number(row.status) === 1 || Number(row.status) === 6; }).length;
       var allSent = resultRows.length > 0 && sentCount === resultRows.length;
       noCache(res);
       return res.status(allSent ? 200 : 207).json({
@@ -135,7 +135,7 @@ module.exports = function registerAdminApi(app, options) {
         data: resultRows
       });
     } catch (error) {
-      var statusCode = error.code === 'SEND_IN_PROGRESS' ? 409 : 400;
+      var statusCode = error.code === 'SEND_IN_PROGRESS' ? 409 : (error.code === 'CLOUD_API_NOT_CONFIGURED' ? 503 : 400);
       return res.status(statusCode).json({
         success: false,
         message: error.message || 'Uji coba pengiriman gagal.'

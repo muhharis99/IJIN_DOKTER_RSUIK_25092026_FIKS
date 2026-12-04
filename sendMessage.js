@@ -6,7 +6,7 @@ let policyStore = null;
 let sendInProgress = false;
 
 function normalizeNumber(number) {
-  const digits = String(number || '').replace(/\\D/g, '');
+  const digits = String(number || '').replace(/\D/g, '');
   if (!digits) return null;
   if (digits.startsWith('0')) return '62' + digits.slice(1);
   if (digits.startsWith('8')) return '62' + digits;
